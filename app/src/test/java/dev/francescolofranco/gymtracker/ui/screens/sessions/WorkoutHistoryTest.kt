@@ -90,13 +90,44 @@ class WorkoutHistoryTest {
     }
 
     @Test
-    fun `brightness rises with logged sets and caps at twenty sets`() {
+    fun `brightness grows exponentially toward full intensity without capping at twenty sets`() {
+        assertEquals(MIN_WORKOUT_BRIGHTNESS, loggedSetsBrightness(0), 0.0001f)
         assertTrue(loggedSetsBrightness(0) > 0f)
-        assertTrue(loggedSetsBrightness(0) < loggedSetsBrightness(5))
-        assertTrue(loggedSetsBrightness(5) < loggedSetsBrightness(15))
-        assertTrue(loggedSetsBrightness(15) < loggedSetsBrightness(20))
-        assertEquals(1f, loggedSetsBrightness(20), 0.0001f)
-        assertEquals(loggedSetsBrightness(20), loggedSetsBrightness(30), 0f)
+        assertEquals(loggedSetsBrightness(0), loggedSetsBrightness(-5), 0f)
+
+        val b0 = loggedSetsBrightness(0)
+        val b5 = loggedSetsBrightness(5)
+        val b10 = loggedSetsBrightness(10)
+        val b20 = loggedSetsBrightness(20)
+        val b30 = loggedSetsBrightness(30)
+        val b40 = loggedSetsBrightness(40)
+        val b45 = loggedSetsBrightness(45)
+        val b60 = loggedSetsBrightness(60)
+
+        assertTrue(b0 < b5)
+        assertTrue(b5 < b10)
+        assertTrue(b10 < b20)
+        assertTrue(b20 < b30)
+        assertTrue(b30 < b45)
+        assertTrue(b45 < b60)
+
+        assertTrue((b10 - b0) > (b20 - b10))
+        assertTrue((b20 - b10) > (b30 - b20))
+        assertTrue((b30 - b20) > (b40 - b30))
+
+        assertTrue(b60 < 1f)
+        val bHuge = loggedSetsBrightness(10_000)
+        assertTrue(bHuge in 0.9999f..1f)
+    }
+
+    @Test
+    fun `legend brightnesses span from minimum workout brightness to full intensity`() {
+        val swatches = workoutLegendBrightnesses()
+
+        assertEquals(5, swatches.size)
+        assertEquals(MIN_WORKOUT_BRIGHTNESS, swatches.first(), 0.0001f)
+        assertEquals(1f, swatches.last(), 0.0001f)
+        assertTrue(swatches.zipWithNext().all { (a, b) -> a < b })
     }
 
     private fun workout(

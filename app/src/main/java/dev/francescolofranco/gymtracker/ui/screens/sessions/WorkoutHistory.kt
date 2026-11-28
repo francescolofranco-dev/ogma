@@ -6,8 +6,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.exp
 
-internal const val BRIGHTEST_DAY_SETS = 20
+internal const val MIN_WORKOUT_BRIGHTNESS = 0.20f
+private const val BRIGHTNESS_SET_SCALE = 20.0
 
 internal fun completedWorkoutsByMonth(
     summaries: List<SessionSummary>,
@@ -27,8 +29,18 @@ internal fun workoutHistoryMonths(currentMonth: YearMonth, recordedMonths: Set<Y
 internal data class WorkoutDay(val date: LocalDate, val loggedSets: Long?)
 
 internal fun loggedSetsBrightness(loggedSets: Long): Float {
-    val fraction = loggedSets.coerceIn(0L, BRIGHTEST_DAY_SETS.toLong()) / BRIGHTEST_DAY_SETS.toFloat()
-    return 0.36f + 0.64f * fraction
+    val sets = loggedSets.coerceAtLeast(0L)
+    val fraction = 1.0 - exp(-sets / BRIGHTNESS_SET_SCALE)
+    return (MIN_WORKOUT_BRIGHTNESS + (1.0 - MIN_WORKOUT_BRIGHTNESS) * fraction)
+        .toFloat()
+        .coerceIn(MIN_WORKOUT_BRIGHTNESS, 1f)
+}
+
+internal fun workoutLegendBrightnesses(steps: Int = 5): List<Float> {
+    require(steps >= 2)
+    return List(steps) { index ->
+        MIN_WORKOUT_BRIGHTNESS + (1f - MIN_WORKOUT_BRIGHTNESS) * index / (steps - 1)
+    }
 }
 
 internal fun workoutCalendarDays(

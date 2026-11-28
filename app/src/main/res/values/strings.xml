@@ -9,8 +9,9 @@
 
     <string name="workout_history">Workout history</string>
     <string name="workout_history_logged_sets">Logged sets</string>
-    <string name="workout_history_sets_or_more">%d+</string>
-    <string name="workout_history_set_brightness">Brighter days have more logged sets, from zero to %d or more.</string>
+    <string name="workout_history_less">Less</string>
+    <string name="workout_history_more">More</string>
+    <string name="workout_history_set_brightness">Brighter days have more logged sets.</string>
     <string name="workout_history_future">Future-dated workouts</string>
     <string name="workout_history_back">Back to workout history</string>
     <string name="workout_history_empty_month">No completed workouts this month.</string>

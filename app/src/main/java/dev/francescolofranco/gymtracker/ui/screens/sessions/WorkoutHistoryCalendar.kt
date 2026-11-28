@@ -155,7 +155,7 @@ private fun LazyListScope.workoutMonthRows(
 
 @Composable
 private fun WorkoutSetLegend() {
-    val description = stringResource(R.string.workout_history_set_brightness, BRIGHTEST_DAY_SETS)
+    val description = stringResource(R.string.workout_history_set_brightness)
     Row(
         modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -167,17 +167,21 @@ private fun WorkoutSetLegend() {
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(end = 4.dp),
         )
-        Text("0", color = MutedOlive, style = MaterialTheme.typography.labelSmall)
-        for (sets in 0..BRIGHTEST_DAY_SETS step 5) {
+        Text(
+            text = stringResource(R.string.workout_history_less),
+            color = MutedOlive,
+            style = MaterialTheme.typography.labelSmall,
+        )
+        workoutLegendBrightnesses().forEach { brightness ->
             Box(
                 Modifier.size(9.dp).background(
-                    BrandLime.copy(alpha = loggedSetsBrightness(sets.toLong())),
+                    BrandLime.copy(alpha = brightness),
                     RoundedCornerShape(2.dp),
                 ),
             )
         }
         Text(
-            text = stringResource(R.string.workout_history_sets_or_more, BRIGHTEST_DAY_SETS),
+            text = stringResource(R.string.workout_history_more),
             color = SlateSubtext,
             style = MaterialTheme.typography.labelSmall,
         )
