@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A0B0D"/>
+      <stop offset="100%" stop-color="#13161B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.348" cy="0.5" r="0.48">
+      <stop offset="0%" stop-color="#D4FF33" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#D4FF33" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="icon-clip">
+      <rect x="250" y="144" width="212" height="212" rx="46"/>
+    </clipPath>
+    <filter id="icon-shadow" x="-15%" y="-15%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="500" fill="url(#bg)"/>
+  <rect width="1024" height="500" fill="url(#glow)"/>
+  <g filter="url(#icon-shadow)">
+    <g clip-path="url(#icon-clip)">
+      <rect x="250" y="144" width="212" height="212" fill="#090A0C"/>
+      <g transform="translate(250 144) scale(2.789474) translate(-16 -16)">
+    <path d="M29,54 H79" fill="none" stroke="#F4F5F7" stroke-opacity="0.4" stroke-width="5" stroke-linecap="square"/>
+    <path d="M29,44 V64 M36.5,36.5 V71.5 M36.5,54 H44 L50.25,34 L57.75,74 L64,54 H71.5 M71.5,36.5 V71.5 M79,44 V64" fill="none" stroke="#D4FF33" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="4"/>
+      </g>
+    </g>
+    <rect x="250.75" y="144.75" width="210.5" height="210.5" rx="45.25" fill="none" stroke="#D4FF33" stroke-opacity="0.22" stroke-width="1.5"/>
+  </g>
+  <g font-family="Avenir Next, Helvetica Neue, Arial, sans-serif">
+    <text x="510" y="224" fill="#F4F5F7" font-size="60" font-weight="700" letter-spacing="-1.2">Ogma</text>
+    <text x="510" y="270" fill="#D4FF33" font-size="24" font-weight="600" letter-spacing="-0.2">Log sets. Track progress.</text>
+    <text x="510" y="306" fill="#959CA8" font-size="18.5" font-weight="500">Offline-first workout tracker</text>
+  </g>
+</svg>
