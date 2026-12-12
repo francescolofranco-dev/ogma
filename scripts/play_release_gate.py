@@ -7,6 +7,7 @@ https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tra
 import json
 import os
 import subprocess
+import sys
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -68,29 +69,46 @@ def fetch_releases(credentials_json, track):
         return json.load(response).get("releases", [])
 
 
-def main():
-    track = os.environ.get("PLAY_TRACK", "production")
+def local_gate_check():
     version = int(git("rev-list", "--count", "HEAD"))
     tags = git("tag", "--points-at", "HEAD").splitlines()
     if f"play/{version}" in tags:
-        ready, reason = False, f"Version {version} was already submitted."
+        return version, False, f"Version {version} was already submitted."
+    last = subprocess.run(
+        ["git", "describe", "--tags", "--abbrev=0", "--match", "play/*"],
+        text=True, capture_output=True, check=False,
+    )
+    if last.returncode == 0:
+        paths = git("diff", "--name-only", last.stdout.strip(), "HEAD").splitlines()
     else:
-        last = subprocess.run(
-            ["git", "describe", "--tags", "--abbrev=0", "--match", "play/*"],
-            text=True, capture_output=True, check=False,
-        )
-        if last.returncode == 0:
-            paths = git("diff", "--name-only", last.stdout.strip(), "HEAD").splitlines()
-        else:
-            paths = git("ls-files").splitlines()
-        if not has_release_changes(paths):
-            ready, reason = False, "No app or release workflow changes since the last submission."
-        else:
-            releases = fetch_releases(os.environ["ANDROID_PUBLISHER_CREDENTIALS"], track)
-            ready, reason = release_decision(releases, version)
+        paths = git("ls-files").splitlines()
+    if not has_release_changes(paths):
+        return version, False, "No app or release workflow changes since the last submission."
+    return version, True, "Unreleased changes detected; checking Google Play release status."
+
+
+def main():
+    local_only = "--local-only" in sys.argv[1:]
+    track = os.environ.get("PLAY_TRACK", "production")
+    sha = git("rev-parse", "HEAD")
+    version, needs_api, reason = local_gate_check()
+    if local_only:
+        print(reason)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            output.write(f"needs_api={str(needs_api).lower()}\nsha={sha}\n")
+        if not needs_api:
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                summary.write(f"### Play release gate\n{reason}\n")
+        return
+
+    if not needs_api:
+        ready = False
+    else:
+        releases = fetch_releases(os.environ["ANDROID_PUBLISHER_CREDENTIALS"], track)
+        ready, reason = release_decision(releases, version)
     print(reason)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-        output.write(f"ready={str(ready).lower()}\nsha={git('rev-parse', 'HEAD')}\n")
+        output.write(f"ready={str(ready).lower()}\nsha={sha}\n")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         summary.write(f"### Play release gate\n{reason}\n")
 

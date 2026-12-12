@@ -14,6 +14,11 @@ on:
       - "docs/**"
       - "app/src/main/play/listings/**"
   workflow_dispatch:
+    inputs:
+      publish_listing:
+        description: Force-publish Google Play Store listing text & graphics
+        type: boolean
+        default: false
   schedule:
     - cron: "17,47 * * * *"
 
@@ -30,26 +35,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      ready: ${{ steps.gate.outputs.ready }}
-      sha: ${{ steps.gate.outputs.sha }}
+      ready: ${{ steps.local.outputs.needs_api == 'true' && steps.gate.outputs.ready || 'false' }}
+      sha: ${{ steps.gate.outputs.sha || steps.local.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main # Coalesce queued pushes into the latest main, including scheduled retries.
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - name: Release gate and SQL regression tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - name: Check for unreleased changes locally
+        id: local
+        run: python3 scripts/play_release_gate.py --local-only
+
+      - if: steps.local.outputs.needs_api == 'true'
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Release gate and SQL regression tests
-        run: python -m unittest discover -s scripts -p 'test_*.py'
-
       - name: Install Play API authentication
-        run: python -m pip install 'google-auth[requests]>=2,<3'
+        if: steps.local.outputs.needs_api == 'true'
+        run: python -m pip install --quiet 'google-auth[requests]>=2,<3'
 
       - name: Wait for the previous release to be published
         id: gate
+        if: steps.local.outputs.needs_api == 'true'
         env:
           ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_TRACK: ${{ vars.PLAY_TRACK || 'production' }}
@@ -63,17 +75,25 @@ jobs:
     env:
       HAS_PLAY_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.gate.outputs.sha }}
           fetch-depth: 0 # versionCode is the commit count, release notes use history
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Check release credentials
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::KEYSTORE_BASE64 is missing"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::KEYSTORE_PASSWORD is missing"; exit 1; }
 
       - name: Restore upload key
         env:
@@ -88,41 +108,73 @@ jobs:
           keyPassword=$KEYSTORE_PASSWORD
           EOF
 
-      - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
-
-      - name: Release notes from commits since the last published build
+      - name: Release notes and listing change check
+        id: notes
         run: |
           last=$(git describe --tags --abbrev=0 --match 'play/*' 2>/dev/null || true)
           range=${last:+$last..}HEAD
-          git log --no-merges --format='• %s' "$range" | head -c 480 > notes.txt
+          git log --no-merges --format='• %s' "$range" > all-notes.txt
+          python3 -c 'from pathlib import Path; Path("notes.txt").write_text(Path("all-notes.txt").read_text()[:480])'
           [ -s notes.txt ] || echo "Bug fixes and improvements." > notes.txt
+          mkdir -p app/src/main/play/release-notes/en-GB
           cp notes.txt app/src/main/play/release-notes/en-GB/default.txt
           cat notes.txt
+          if [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- app/src/main/play/listings; then
+            echo "listing_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "listing_changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build signed bundle
-        run: ./gradlew :app:bundleRelease
+      - name: Test and build signed bundle
+        run: ./gradlew :app:testDebugUnitTest :app:bundleRelease
 
-      - uses: actions/upload-artifact@v4
+      - name: Archive signed bundle
+        uses: actions/upload-artifact@v7
+        # Play publishes the runner-local bundle even if Actions storage is full.
+        continue-on-error: true
         with:
           name: app-release-aab
           path: app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
 
       - name: Upload to Google Play
         if: env.HAS_PLAY_CREDENTIALS == 'true'
         env:
           ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: >
-          ./gradlew :app:publishReleaseListing :app:publishReleaseBundle
-          --track "${{ vars.PLAY_TRACK || 'production' }}"
-          --release-status "${{ vars.PLAY_RELEASE_STATUS || 'completed' }}"
-          ${{ vars.PLAY_USER_FRACTION && format('--user-fraction {0}', vars.PLAY_USER_FRACTION) || '' }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK || 'production' }}
+          PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          PLAY_USER_FRACTION: ${{ vars.PLAY_USER_FRACTION || '' }}
+          PUBLISH_LISTING: ${{ inputs.publish_listing == true || steps.notes.outputs.listing_changed == 'true' }}
+        run: |
+          tasks=()
+          if [ "$PUBLISH_LISTING" = "true" ]; then
+            tasks+=(:app:publishReleaseListing)
+          fi
+          tasks+=(
+            :app:publishReleaseBundle
+            --artifact-dir app/build/outputs/bundle/release
+            --track "$PLAY_TRACK"
+            --release-status "$PLAY_RELEASE_STATUS"
+          )
+          if [ -n "$PLAY_USER_FRACTION" ]; then
+            tasks+=(--user-fraction "$PLAY_USER_FRACTION")
+          fi
+          for attempt in 1 2; do
+            if ./gradlew "${tasks[@]}"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              exit 1
+            fi
+            echo "::warning::Google Play upload failed (attempt $attempt); retrying in 15s..."
+            sleep 15
+          done
 
       - name: Tag submitted build
         if: env.HAS_PLAY_CREDENTIALS == 'true'
         run: |
           tag="play/$(git rev-list --count HEAD)"
-          git tag "$tag" && git push origin "$tag"
+          git tag -f "$tag" && git push --force origin "refs/tags/$tag"
 
       - name: Upload skipped
         if: env.HAS_PLAY_CREDENTIALS != 'true'
