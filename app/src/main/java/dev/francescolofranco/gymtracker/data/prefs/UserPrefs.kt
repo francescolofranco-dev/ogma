@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.francescolofranco.gymtracker.domain.ReviewPromptState
 import dev.francescolofranco.gymtracker.domain.WeekMode
 import dev.francescolofranco.gymtracker.domain.WeightUnit
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,12 @@ open class UserPrefs(private val context: Context? = null) {
         val TIMER_OVERLAY_ENABLED = booleanPreferencesKey("timer_overlay_enabled")
         val KEEP_SCREEN_ON_DURING_SESSION = booleanPreferencesKey("keep_screen_on_during_session")
         val LAST_BACKUP_HASH = stringPreferencesKey("last_backup_hash")
+        val REVIEW_STORE_OPENED = booleanPreferencesKey("review_store_opened")
+        val REVIEW_PROMPT_OPTED_OUT = booleanPreferencesKey("review_prompt_opted_out")
+        val REVIEW_PROMPT_DISMISS_COUNT = intPreferencesKey("review_prompt_dismiss_count")
+        val REVIEW_PROMPT_LAST_DISMISSED_AT = longPreferencesKey("review_prompt_last_dismissed_at")
+        val REVIEW_PROMPT_COMPLETED_WORKOUTS_AT_DISMISS =
+            intPreferencesKey("review_prompt_completed_workouts_at_dismiss")
     }
 
     private val dataStore: DataStore<Preferences>? by lazy {
@@ -74,6 +81,17 @@ open class UserPrefs(private val context: Context? = null) {
         p[Keys.TIMER_OVERLAY_ENABLED] ?: true
     } ?: flowOf(true)
 
+    open val reviewPromptState: Flow<ReviewPromptState> = dataStore?.data?.map { p ->
+        ReviewPromptState(
+            hasOpenedStoreReview = p[Keys.REVIEW_STORE_OPENED] ?: false,
+            optedOut = p[Keys.REVIEW_PROMPT_OPTED_OUT] ?: false,
+            dismissCount = (p[Keys.REVIEW_PROMPT_DISMISS_COUNT] ?: 0).coerceAtLeast(0),
+            lastDismissedAt = p[Keys.REVIEW_PROMPT_LAST_DISMISSED_AT]?.let(Instant::ofEpochMilli),
+            completedWorkoutsAtLastDismiss =
+                (p[Keys.REVIEW_PROMPT_COMPLETED_WORKOUTS_AT_DISMISS] ?: 0).coerceAtLeast(0),
+        )
+    } ?: flowOf(ReviewPromptState())
+
     suspend fun setTimerOverlayEnabled(enabled: Boolean) {
         dataStore?.edit { it[Keys.TIMER_OVERLAY_ENABLED] = enabled }
     }
@@ -110,5 +128,22 @@ open class UserPrefs(private val context: Context? = null) {
 
     suspend fun setKeepScreenOnDuringSession(enabled: Boolean) {
         dataStore?.edit { it[Keys.KEEP_SCREEN_ON_DURING_SESSION] = enabled }
+    }
+
+    open suspend fun markStoreReviewOpened() {
+        dataStore?.edit { it[Keys.REVIEW_STORE_OPENED] = true }
+    }
+
+    open suspend fun recordReviewPromptDismissed(at: Instant, completedWorkouts: Int) {
+        dataStore?.edit { prefs ->
+            val currentCount = (prefs[Keys.REVIEW_PROMPT_DISMISS_COUNT] ?: 0).coerceAtLeast(0)
+            prefs[Keys.REVIEW_PROMPT_DISMISS_COUNT] = currentCount + 1
+            prefs[Keys.REVIEW_PROMPT_LAST_DISMISSED_AT] = at.toEpochMilli()
+            prefs[Keys.REVIEW_PROMPT_COMPLETED_WORKOUTS_AT_DISMISS] = completedWorkouts.coerceAtLeast(0)
+        }
+    }
+
+    open suspend fun optOutReviewPrompt() {
+        dataStore?.edit { it[Keys.REVIEW_PROMPT_OPTED_OUT] = true }
     }
 }

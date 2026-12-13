@@ -21,6 +21,14 @@ interface SessionDao {
 
     @Query(
         """
+        SELECT COUNT(*) FROM session
+        WHERE acceptedAt IS NOT NULL AND endedAt IS NOT NULL
+        """,
+    )
+    fun observeCompletedCount(): Flow<Int>
+
+    @Query(
+        """
         SELECT s.*,
                COALESCE(COUNT(DISTINCT se.id), 0) AS exerciseCount,
                COALESCE(SUM(CASE WHEN sl.loggedAt IS NOT NULL AND sl.reps IS NOT NULL AND sl.isSkipped = 0 THEN 1 ELSE 0 END), 0) AS setCount,

@@ -1,5 +1,6 @@
 package dev.francescolofranco.gymtracker.ui.screens.sessions
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,21 +24,26 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.francescolofranco.gymtracker.R
 import dev.francescolofranco.gymtracker.data.db.entities.SessionEntity
 import dev.francescolofranco.gymtracker.domain.WeightUnit
 import dev.francescolofranco.gymtracker.domain.workoutDuration
@@ -46,6 +52,9 @@ import dev.francescolofranco.gymtracker.ui.components.ErrorPane
 import dev.francescolofranco.gymtracker.ui.components.GymIcons
 import dev.francescolofranco.gymtracker.ui.components.Loadable
 import dev.francescolofranco.gymtracker.ui.components.LoadingPane
+import dev.francescolofranco.gymtracker.ui.motion.GymMotion
+import dev.francescolofranco.gymtracker.ui.review.ReviewPromptCard
+import dev.francescolofranco.gymtracker.ui.review.openStoreReviews
 import androidx.compose.foundation.border
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +68,7 @@ import dev.francescolofranco.gymtracker.ui.theme.SurfaceBase
 import dev.francescolofranco.gymtracker.ui.theme.SurfaceCard
 import dev.francescolofranco.gymtracker.ui.theme.SurfaceDeep
 import dev.francescolofranco.gymtracker.ui.theme.SurfaceElevated
+import kotlinx.coroutines.launch
 
 @Composable
 fun SessionCompletedScreen(
@@ -66,6 +76,14 @@ fun SessionCompletedScreen(
     viewModel: SessionCompletedViewModel = hiltViewModel(),
 ) {
     val loadableContent by viewModel.content.collectAsStateWithLifecycle()
+    val handleExit = {
+        viewModel.deferVisiblePromptOnExit()
+        onDone()
+    }
+    BackHandler(enabled = (loadableContent as? Loadable.Ready)?.value?.showReviewPrompt == true) {
+        handleExit()
+    }
+
     when (val current = loadableContent) {
         Loadable.Loading -> LoadingPane()
         is Loadable.Error -> ErrorPane(current.message, viewModel::retry)
@@ -78,7 +96,11 @@ fun SessionCompletedScreen(
                     session = session,
                     details = current.value.details,
                     unit = current.value.unit,
-                    onDone = onDone,
+                    showReviewPrompt = current.value.showReviewPrompt,
+                    onStoreReviewOpened = viewModel::markStoreReviewOpened,
+                    onSnoozeReviewPrompt = viewModel::snoozeReviewPrompt,
+                    onOptOutReviewPrompt = viewModel::optOutReviewPrompt,
+                    onDone = handleExit,
                 )
             }
         }
@@ -90,9 +112,16 @@ private fun CompletedSessionContent(
     session: SessionEntity,
     details: List<dev.francescolofranco.gymtracker.data.db.projections.SessionExerciseDetail>,
     unit: WeightUnit,
+    showReviewPrompt: Boolean,
+    onStoreReviewOpened: () -> Unit,
+    onSnoozeReviewPrompt: () -> Unit,
+    onOptOutReviewPrompt: () -> Unit,
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val rateUnavailableMessage = stringResource(R.string.rate_app_unavailable)
     val summary = remember(details) { summarizeFinishedSession(details) }
     val shareText = remember(session, details, unit) {
         buildSessionShareText(session, details, unit)
@@ -100,6 +129,7 @@ private fun CompletedSessionContent(
 
     Scaffold(
         containerColor = SurfaceDeep,
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Surface(color = SurfaceBase, tonalElevation = 0.dp) {
                 Column(
@@ -137,7 +167,7 @@ private fun CompletedSessionContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item {
+            item(key = "hero_icon") {
                 Box(
                     modifier = Modifier
                         .size(88.dp)
@@ -154,7 +184,7 @@ private fun CompletedSessionContent(
                     )
                 }
             }
-            item {
+            item(key = "hero_title") {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -178,7 +208,7 @@ private fun CompletedSessionContent(
                     )
                 }
             }
-            item {
+            item(key = "metrics") {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -211,11 +241,38 @@ private fun CompletedSessionContent(
                     }
                 }
             }
+            if (showReviewPrompt) {
+                item(key = "review_prompt") {
+                    ReviewPromptCard(
+                        onRateNow = {
+                            if (openStoreReviews(context)) {
+                                onStoreReviewOpened()
+                            } else {
+                                coroutineScope.launch {
+                                    snackbar.showSnackbar(rateUnavailableMessage)
+                                }
+                            }
+                        },
+                        onNotNow = onSnoozeReviewPrompt,
+                        onDontAskAgain = onOptOutReviewPrompt,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = GymMotion.ItemFadeIn,
+                            placementSpec = GymMotion.ItemPlacement,
+                            fadeOutSpec = GymMotion.ItemFadeOut,
+                        ),
+                    )
+                }
+            }
             if (summary.exercises.isNotEmpty()) {
-                item {
+                item(key = "summary") {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem(
+                                fadeInSpec = GymMotion.ItemFadeIn,
+                                placementSpec = GymMotion.ItemPlacement,
+                                fadeOutSpec = GymMotion.ItemFadeOut,
+                            )
                             .border(1.dp, EditorialBorder, RoundedCornerShape(4.dp)),
                         shape = RoundedCornerShape(4.dp),
                         colors = CardDefaults.cardColors(

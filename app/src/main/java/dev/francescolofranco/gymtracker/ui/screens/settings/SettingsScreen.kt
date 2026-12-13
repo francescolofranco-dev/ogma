@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +89,7 @@ import dev.francescolofranco.gymtracker.ui.components.ErrorPane
 import dev.francescolofranco.gymtracker.ui.components.Loadable
 import dev.francescolofranco.gymtracker.ui.components.LoadingPane
 import dev.francescolofranco.gymtracker.ui.motion.GymMotion
+import dev.francescolofranco.gymtracker.ui.review.openStoreReviews
 import dev.francescolofranco.gymtracker.ui.theme.BrandLime
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnPrimary
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnSurface
@@ -107,6 +109,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 private const val MAX_VISIBLE_SNAPSHOTS = 4
 private val SNAPSHOT_ROW_HEIGHT = 38.dp
@@ -126,6 +129,10 @@ fun SettingsScreen(
     val backupState by backupViewModel.state.collectAsStateWithLifecycle()
     val driveState by driveViewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val appName = stringResource(R.string.app_name)
+    val rateUnavailableMessage = stringResource(R.string.rate_app_unavailable)
 
     (loadableSettings as? Loadable.Error)?.let {
         ErrorPane(it.message, settingsViewModel::retry)
@@ -374,9 +381,27 @@ fun SettingsScreen(
                     ),
                 ) {
                     SectionHeader(
-                        title = "APP INFO & DIAGNOSTICS",
+                        title = "APP INFO & FEEDBACK",
                     )
                     SettingsGroupCard {
+                        SettingsRow(
+                            icon = GymIcons.Star,
+                            iconTint = BrandLime,
+                            title = stringResource(R.string.rate_app_title, appName),
+                            subtitle = stringResource(R.string.rate_app_subtitle),
+                            badgeText = stringResource(R.string.rate_app_badge),
+                            badgeColor = BrandLime,
+                            onClick = {
+                                if (openStoreReviews(context)) {
+                                    settingsViewModel.markStoreReviewOpened()
+                                } else {
+                                    coroutineScope.launch {
+                                        snackbar.showSnackbar(rateUnavailableMessage)
+                                    }
+                                }
+                            },
+                        )
+                        SettingsGroupDivider()
                         AboutRow(onClick = { showAboutPopup = true })
                     }
                 }

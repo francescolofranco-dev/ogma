@@ -118,6 +118,19 @@ class LoggedSetQueriesTest(unittest.TestCase):
             'id', 'exerciseCount', 'setCount', 'totalVolume',
         )))
 
+    def test_observe_completed_count_excludes_drafts_and_active_sessions(self):
+        # setUp inserts 2 completed sessions (acceptedAt IS NOT NULL AND endedAt IS NOT NULL).
+        self.db.executemany(
+            'INSERT INTO session (id, startedAt, acceptedAt, endedAt) VALUES (?, ?, ?, ?)',
+            [
+                (3, 300, None, None),   # draft
+                (4, 400, 400, None),    # active
+                (5, 500, None, 550),    # ended draft
+            ],
+        )
+        row = self.run_query('SessionDao.kt', 'observeCompletedCount')[0]
+        self.assertEqual(2, row[0])
+
 
 if __name__ == '__main__':
     unittest.main()

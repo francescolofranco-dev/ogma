@@ -35,4 +35,14 @@
     <string name="timer_channel_desc">Persistent timer for workouts.</string>
     <string name="timer_elapsed_placeholder">00:00</string>
     <string name="tile_timer_label">Ogma Timer</string>
+
+    <!-- App store review -->
+    <string name="rate_app_title">Rate %1$s</string>
+    <string name="rate_app_subtitle">Leave a rating or review on Google Play</string>
+    <string name="rate_app_badge">REVIEW</string>
+    <string name="rate_app_prompt_body">Help other lifters find %1$s by leaving a rating or review on Google Play.</string>
+    <string name="rate_app_cta">RATE ON GOOGLE PLAY</string>
+    <string name="rate_app_not_now">NOT NOW</string>
+    <string name="rate_app_dont_ask_again">DON\'T ASK AGAIN</string>
+    <string name="rate_app_unavailable">Could not open Google Play.</string>
 </resources>

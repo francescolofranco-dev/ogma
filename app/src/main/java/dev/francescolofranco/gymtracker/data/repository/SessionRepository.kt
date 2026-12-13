@@ -33,6 +33,8 @@ class SessionRepository @Inject constructor(
     /** Lightweight session-table invalidation without re-aggregating every logged set. */
     fun observeAllSessions(): Flow<List<SessionEntity>> = sessionDao.observeAll()
 
+    fun observeCompletedSessionCount(): Flow<Int> = sessionDao.observeCompletedCount()
+
     fun observeActive(): Flow<SessionEntity?> = sessionDao.observeActive()
 
     fun observeSession(id: Long): Flow<SessionEntity?> = sessionDao.observeById(id)

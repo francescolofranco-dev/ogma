@@ -119,6 +119,10 @@ object GymIcons {
     )
 
     val Bolt by outline("Bolt", "M13 2 L5 13 H11 L10 22 L19 11 H13 Z")
+    val Star by outline(
+        "Star",
+        "M12 2.9 L14.5 9.0 L21.0 9.5 L16.0 13.7 L17.6 20.1 L12 16.6 L6.4 20.1 L8.0 13.7 L3.0 9.5 L9.5 9.0 Z",
+    )
     val Trophy by outline(
         "Trophy",
         "M7 3 H17 V9 A5 5 0 0 1 7 9 Z M7 5 H3 V7 Q3 11 7 11 M17 5 H21 V7 Q21 11 17 11 " +

@@ -7,6 +7,7 @@ import dev.francescolofranco.gymtracker.data.prefs.UserPrefs
 import dev.francescolofranco.gymtracker.domain.WeightUnit
 import dev.francescolofranco.gymtracker.ui.components.Loadable
 import dev.francescolofranco.gymtracker.ui.components.RetryableViewModel
+import dev.francescolofranco.gymtracker.ui.review.ReviewPromptRecorder
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +24,7 @@ data class SettingsContent(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val prefs: UserPrefs,
+    private val reviewPromptRecorder: ReviewPromptRecorder,
 ) : RetryableViewModel() {
 
     val content: StateFlow<Loadable<SettingsContent>> = combine(
@@ -41,5 +43,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setKeepScreenOnDuringSession(enabled: Boolean) = viewModelScope.launch {
         prefs.setKeepScreenOnDuringSession(enabled)
+    }
+
+    fun markStoreReviewOpened() {
+        reviewPromptRecorder.markStoreReviewOpened()
     }
 }
