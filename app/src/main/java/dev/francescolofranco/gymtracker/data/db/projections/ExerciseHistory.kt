@@ -16,4 +16,5 @@ data class ExerciseSetRow(
     val kg: Double?,
     val setNumber: Int,
     val side: ExerciseSide = ExerciseSide.BOTH,
+    val bodyWeightKg: Double? = null,
 )

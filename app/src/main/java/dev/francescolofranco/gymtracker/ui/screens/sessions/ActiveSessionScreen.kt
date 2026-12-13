@@ -92,6 +92,7 @@ import dev.francescolofranco.gymtracker.ui.components.LoadingPane
 import dev.francescolofranco.gymtracker.ui.motion.GymMotion
 import dev.francescolofranco.gymtracker.ui.components.ErrorPane
 import dev.francescolofranco.gymtracker.ui.screens.exercises.PersonalRecordType
+import dev.francescolofranco.gymtracker.ui.screens.exercises.setVolumeKg
 import dev.francescolofranco.gymtracker.ui.theme.BrandLime
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnPrimary
 import dev.francescolofranco.gymtracker.ui.theme.DestructiveCoral
@@ -126,6 +127,7 @@ fun ActiveSessionScreen(
     val hints by viewModel.hints.collectAsStateWithLifecycle()
     val personalRecords by viewModel.personalRecords.collectAsStateWithLifecycle()
     val keepScreenOn = content?.keepScreenOn ?: false
+    val bodyWeightKg = content?.bodyWeightKg
 
     (loadableContent as? Loadable.Error)?.let {
         ErrorPane(it.message, viewModel::retry)
@@ -212,13 +214,20 @@ fun ActiveSessionScreen(
     val progressPct = remember(plannedTotal, loggedTotal) {
         if (plannedTotal == 0) 0 else (loggedTotal * 100 / plannedTotal).coerceIn(0, 100)
     }
-    val totalVolumeKg = remember(details) {
+    val totalVolumeKg = remember(details, bodyWeightKg) {
         details
-            .filter { !it.sessionExercise.isSkipped && !it.exercise.isNegativeWeight }
+            .filter { !it.sessionExercise.isSkipped }
             .sumOf { d ->
                 d.setLogs
                     .filter { it.loggedAt != null && it.reps != null && !it.isSkipped }
-                    .sumOf { (it.kg ?: 0.0).coerceAtLeast(0.0) * (it.reps ?: 0) }
+                    .sumOf { set ->
+                        setVolumeKg(
+                            rawKg = set.kg,
+                            reps = set.reps ?: 0,
+                            isNegativeWeight = d.exercise.isNegativeWeight,
+                            bodyWeightKg = set.bodyWeightKg ?: bodyWeightKg,
+                        )
+                    }
             }
     }
 

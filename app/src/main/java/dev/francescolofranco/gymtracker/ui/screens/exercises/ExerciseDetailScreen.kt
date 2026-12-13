@@ -182,6 +182,7 @@ fun ExerciseDetailScreen(
             acc.asReversed()
         }
 
+        val hasBodyWeight = content.bodyWeightKg != null || progress.any { it.volumeKg > 0.0 }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -195,6 +196,7 @@ fun ExerciseDetailScreen(
                     points = progress,
                     isBodyweight = ex.isBodyweight,
                     isNegativeWeight = ex.isNegativeWeight,
+                    hasBodyWeight = hasBodyWeight,
                     unit = unit,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
@@ -205,6 +207,7 @@ fun ExerciseDetailScreen(
                         summary = personalRecordSummary(progress),
                         isBodyweight = ex.isBodyweight,
                         isNegativeWeight = ex.isNegativeWeight,
+                        hasBodyWeight = hasBodyWeight,
                         unit = unit,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
@@ -472,10 +475,13 @@ private fun ProgressSection(
     points: List<SessionProgressPoint>,
     isBodyweight: Boolean,
     isNegativeWeight: Boolean = false,
+    hasBodyWeight: Boolean = false,
     unit: WeightUnit,
     modifier: Modifier = Modifier,
 ) {
-    val metrics = remember(isBodyweight, isNegativeWeight) { metricsFor(isBodyweight, isNegativeWeight) }
+    val metrics = remember(isBodyweight, isNegativeWeight, hasBodyWeight) {
+        metricsFor(isBodyweight, isNegativeWeight, hasBodyWeight)
+    }
     var selectedIndex by rememberSaveable(isBodyweight, isNegativeWeight) { mutableIntStateOf(0) }
     val metric = metrics[selectedIndex.coerceIn(0, metrics.lastIndex)]
 
@@ -779,6 +785,7 @@ private fun PersonalRecordsCard(
     summary: PersonalRecordSummary,
     isBodyweight: Boolean,
     isNegativeWeight: Boolean = false,
+    hasBodyWeight: Boolean = false,
     unit: WeightUnit,
     modifier: Modifier = Modifier,
 ) {
@@ -853,7 +860,7 @@ private fun PersonalRecordsCard(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (isNegativeWeight) {
+                if (isNegativeWeight && !hasBodyWeight) {
                     RecordTile(
                         label = "BEST SET",
                         number = "${summary.bestReps}",

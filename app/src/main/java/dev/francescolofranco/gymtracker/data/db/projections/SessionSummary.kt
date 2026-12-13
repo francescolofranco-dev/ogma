@@ -49,4 +49,5 @@ data class StatSetRow(
     val side: dev.francescolofranco.gymtracker.domain.ExerciseSide,
     val reps: Int,
     val kg: Double?,
+    val bodyWeightKg: Double? = null,
 )

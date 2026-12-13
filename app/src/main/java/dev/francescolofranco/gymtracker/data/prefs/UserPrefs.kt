@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -24,6 +25,7 @@ open class UserPrefs(private val context: Context? = null) {
     private object Keys {
         val WEEKLY_GOAL = intPreferencesKey("weekly_session_goal")
         val UNIT = stringPreferencesKey("unit")
+        val BODY_WEIGHT_KG = doublePreferencesKey("body_weight_kg")
         val WEEK_MODE = stringPreferencesKey("week_mode")
         val DRIVE_BACKUP_ENABLED = booleanPreferencesKey("drive_backup_enabled")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
@@ -52,6 +54,10 @@ open class UserPrefs(private val context: Context? = null) {
     val unit: Flow<WeightUnit> = dataStore?.data?.map { p ->
         runCatching { WeightUnit.valueOf(p[Keys.UNIT] ?: WeightUnit.KG.name) }.getOrDefault(WeightUnit.KG)
     } ?: flowOf(WeightUnit.KG)
+
+    open val bodyWeightKg: Flow<Double?> = dataStore?.data?.map { p ->
+        p[Keys.BODY_WEIGHT_KG]?.takeIf { it.isFinite() && it > 0.0 }
+    } ?: flowOf(null)
 
     val weekMode: Flow<WeekMode> = dataStore?.data?.map { p ->
         runCatching { WeekMode.valueOf(p[Keys.WEEK_MODE] ?: WeekMode.ROLLING_7.name) }.getOrDefault(WeekMode.ROLLING_7)
@@ -98,6 +104,16 @@ open class UserPrefs(private val context: Context? = null) {
 
     suspend fun setUnit(unit: WeightUnit) {
         dataStore?.edit { it[Keys.UNIT] = unit.name }
+    }
+
+    open suspend fun setBodyWeightKg(kg: Double?) {
+        dataStore?.edit { prefs ->
+            if (kg == null || !kg.isFinite() || kg <= 0.0) {
+                prefs.remove(Keys.BODY_WEIGHT_KG)
+            } else {
+                prefs[Keys.BODY_WEIGHT_KG] = kg
+            }
+        }
     }
 
     suspend fun setWeekMode(mode: WeekMode) {

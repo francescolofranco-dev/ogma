@@ -28,7 +28,8 @@ class SessionRepository @Inject constructor(
     private val db: AppDatabase,
 ) {
 
-    fun observeAllSummaries(): Flow<List<SessionSummary>> = sessionDao.observeAllSummaries()
+    fun observeAllSummaries(fallbackBodyWeightKg: Double? = null): Flow<List<SessionSummary>> =
+        sessionDao.observeAllSummaries(fallbackBodyWeightKg)
 
     /** Lightweight session-table invalidation without re-aggregating every logged set. */
     fun observeAllSessions(): Flow<List<SessionEntity>> = sessionDao.observeAll()
@@ -296,12 +297,21 @@ class SessionRepository @Inject constructor(
     }
 
     /** Commit a logged set (✓). Pass null reps/kg to revert a logged set to "planned". */
-    suspend fun logSet(setLogId: Long, reps: Int?, kg: Double?, at: Instant? = Instant.now()) {
+    suspend fun logSet(
+        setLogId: Long,
+        reps: Int?,
+        kg: Double?,
+        at: Instant? = Instant.now(),
+        bodyWeightKg: Double? = null,
+    ) {
         val current = setLogDao.byId(setLogId) ?: return
+        val resolvedBw = current.bodyWeightKg
+            ?: if (reps != null) bodyWeightKg?.takeIf { it.isFinite() && it > 0.0 } else null
         setLogDao.update(
             current.copy(
                 reps = reps,
                 kg = kg,
+                bodyWeightKg = resolvedBw,
                 loggedAt = if (reps == null) null else at,
                 isSkipped = false,
             )

@@ -115,6 +115,7 @@ private fun SetLogEntity.toJson(): JSONObject = JSONObject().apply {
     put("side", side.name)
     put("reps", reps ?: JSONObject.NULL)
     put("kg", kg ?: JSONObject.NULL)
+    put("bodyWeightKg", bodyWeightKg ?: JSONObject.NULL)
     put("isSkipped", isSkipped)
     put("loggedAt", loggedAt?.toString() ?: JSONObject.NULL)
 }

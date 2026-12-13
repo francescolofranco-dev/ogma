@@ -18,8 +18,9 @@ object BackupSchema {
      *  - v6: bilateral per-side weight metadata on exercises.
      *  - v7: negative-weight (assisted) exercise metadata.
      *  - v8: assisted exercise weights converted from 70 kg bodyweight offset.
+     *  - v9: optional bodyweight snapshot on set logs.
      */
-    const val CURRENT_SCHEMA_VERSION = 8
+    const val CURRENT_SCHEMA_VERSION = 9
     const val MIN_SUPPORTED_VERSION = 1
 
     const val K_SCHEMA_VERSION = "schemaVersion"

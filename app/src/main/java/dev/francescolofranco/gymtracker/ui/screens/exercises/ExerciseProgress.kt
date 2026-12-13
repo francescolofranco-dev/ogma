@@ -38,14 +38,38 @@ data class SessionProgressPoint(
 
 data class LoadSideKey(val kg: Double, val side: ExerciseSide)
 
+fun effectiveLoadKg(
+    rawKg: Double?,
+    isNegativeWeight: Boolean,
+    bodyWeightKg: Double? = null,
+): Double? {
+    val kg = rawKg ?: return null
+    if (!isNegativeWeight) return kg
+    val signedKg = if (kg > 0.0) -kg else kg
+    val bw = bodyWeightKg?.takeIf { it.isFinite() && it > 0.0 } ?: return signedKg
+    return (bw + signedKg).coerceAtLeast(0.0)
+}
+
+fun setVolumeKg(
+    rawKg: Double?,
+    reps: Int,
+    isNegativeWeight: Boolean,
+    bodyWeightKg: Double? = null,
+): Double {
+    if (reps <= 0) return 0.0
+    val load = effectiveLoadKg(rawKg, isNegativeWeight, bodyWeightKg) ?: return 0.0
+    return load.coerceAtLeast(0.0) * reps
+}
+
 /**
  * Collapse the ordered set stream into one point per session, preserving ascending date order
  * (rows are expected oldest-first, as the DAO returns them). Sets with a null or zero weight still
- * count toward volume and reps but are ignored for estimated 1RM and top set.
+ * count toward volume and reps but are ignored for estimated 1RM and top set (unless assisted).
  */
 fun aggregateSessions(
     rows: List<ExerciseSetRow>,
     isNegativeWeight: Boolean = false,
+    fallbackBodyWeightKg: Double? = null,
 ): List<SessionProgressPoint> {
     if (rows.isEmpty()) return emptyList()
 
@@ -66,20 +90,24 @@ fun aggregateSessions(
 
         sessionRows.forEach { r ->
             val rawKg = r.kg
-            val kg = if (isNegativeWeight && rawKg != null && rawKg > 0.0) -rawKg else rawKg
-            volumeKg += r.reps * (kg ?: 0.0).coerceAtLeast(0.0)
+            val signedKg = if (isNegativeWeight && rawKg != null && rawKg > 0.0) -rawKg else rawKg
+            val bw = r.bodyWeightKg ?: fallbackBodyWeightKg
+            volumeKg += setVolumeKg(r.kg, r.reps, isNegativeWeight, bw)
             totalReps += r.reps
             if (r.reps > bestReps) bestReps = r.reps
             bestRepsBySide[r.side] = maxOf(bestRepsBySide[r.side] ?: 0, r.reps)
-            if (kg != null && kg != 0.0) {
-                val key = LoadSideKey(kg, r.side)
+            if (signedKg != null && (isNegativeWeight || signedKg != 0.0)) {
+                val key = LoadSideKey(signedKg, r.side)
                 bestRepsByLoadAndSide[key] = maxOf(bestRepsByLoadAndSide[key] ?: 0, r.reps)
-                val e1rm = epley1Rm(kg, r.reps)
-                val current = bestE1rm
-                if (current == null || e1rm > current) {
-                    bestE1rm = e1rm
-                    topSetKg = kg
-                    topSetReps = r.reps
+                val load = effectiveLoadKg(r.kg, isNegativeWeight, bw)
+                if (load != null) {
+                    val e1rm = epley1Rm(load, r.reps)
+                    val current = bestE1rm
+                    if (current == null || e1rm > current) {
+                        bestE1rm = e1rm
+                        topSetKg = signedKg
+                        topSetReps = r.reps
+                    }
                 }
             }
         }
@@ -109,9 +137,19 @@ enum class ProgressMetric(val label: String, val isWeight: Boolean) {
     TotalReps("Total reps", isWeight = false),
 }
 
-/** Weighted lifts get load-based metrics; assisted adds rep metrics; bodyweight uses reps. */
-fun metricsFor(isBodyweight: Boolean, isNegativeWeight: Boolean = false): List<ProgressMetric> = when {
+/** Weighted lifts get load-based metrics; assisted adds rep metrics (and volume when BW is known); bodyweight uses reps. */
+fun metricsFor(
+    isBodyweight: Boolean,
+    isNegativeWeight: Boolean = false,
+    hasBodyWeight: Boolean = false,
+): List<ProgressMetric> = when {
     isBodyweight -> listOf(ProgressMetric.BestReps, ProgressMetric.TotalReps)
+    isNegativeWeight && hasBodyWeight -> listOf(
+        ProgressMetric.Est1Rm,
+        ProgressMetric.TopSet,
+        ProgressMetric.Volume,
+        ProgressMetric.BestReps,
+    )
     isNegativeWeight -> listOf(
         ProgressMetric.Est1Rm,
         ProgressMetric.TopSet,
@@ -168,7 +206,7 @@ fun detectPersonalRecords(
     points.forEachIndexed { index, point ->
         val records = linkedSetOf<PersonalRecordType>()
         if (index > 0) {
-            if (!isBodyweight && point.bestE1rmKg != null && point.bestE1rmKg > (bestE1rm ?: 0.0)) {
+            if (!isBodyweight && point.bestE1rmKg != null && (bestE1rm == null || point.bestE1rmKg > bestE1rm)) {
                 records += PersonalRecordType.ESTIMATED_1RM
             }
             if (point.volumeKg > 0.0 && point.volumeKg > bestVolume) {

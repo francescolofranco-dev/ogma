@@ -37,20 +37,20 @@ class LoggedSetQueriesTest(unittest.TestCase):
             self.db.execute('INSERT INTO session_exercise (id, sessionId, exerciseId, orderInSession, notes, isNotePinned, noteCarryForward, isSkipped) VALUES (?, ?, 1, 0, NULL, 0, 0, 0)',
                             (session_id, session_id))
         # The later session has a completed left side and a drafted right side.
-        self.db.executemany('INSERT INTO set_log VALUES (?, ?, 1, ?, ?, ?, ?, ?)', [
-            (1, 1, 'LEFT', 10, 10, 0, 110),
-            (2, 1, 'RIGHT', 8, 12, 0, 120),
-            (3, 2, 'LEFT', 12, 10, 0, 210),
-            (4, 2, 'RIGHT', 10, 12, 0, None),
-            (5, 2, 'RIGHT', 20, 99, 1, 220),  # skipped
-            (6, 2, 'RIGHT', None, 99, 0, None),  # planned
+        self.db.executemany('INSERT INTO set_log VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)', [
+            (1, 1, 'LEFT', 10, 10, None, 0, 110),
+            (2, 1, 'RIGHT', 8, 12, None, 0, 120),
+            (3, 2, 'LEFT', 12, 10, None, 0, 210),
+            (4, 2, 'RIGHT', 10, 12, None, 0, None),
+            (5, 2, 'RIGHT', 20, 99, None, 1, 220),  # skipped
+            (6, 2, 'RIGHT', None, 99, None, 0, None),  # planned
         ])
 
     def run_query(self, file, method, **params):
         return self.db.execute(query(file, method), params).fetchall()
 
     def assert_stats(self, count, volume):
-        summary = self.run_query('SessionDao.kt', 'observeAllSummaries')[0]
+        summary = self.run_query('SessionDao.kt', 'observeAllSummaries', fallbackBodyWeightKg=None)[0]
         self.assertEqual((count, volume), (summary['setCount'], summary['totalVolume']))
         for method in ('observeLoggedSetsBetween', 'loggedSetsBetween'):
             rows = self.run_query('SessionDao.kt', method, startInclusive=200, endExclusive=300)
@@ -76,15 +76,24 @@ class LoggedSetQueriesTest(unittest.TestCase):
 
     def test_negative_weight_clamps_session_summary_volume_to_zero(self):
         self.db.execute('UPDATE set_log SET kg = -25 WHERE id = 3')
-        summary = self.run_query('SessionDao.kt', 'observeAllSummaries')[0]
+        summary = self.run_query('SessionDao.kt', 'observeAllSummaries', fallbackBodyWeightKg=None)[0]
         self.assertEqual((1, 0.0), (summary['setCount'], summary['totalVolume']))
 
-    def test_is_negative_weight_exercise_excludes_volume_and_projects_flag(self):
+    def test_is_negative_weight_exercise_excludes_volume_without_bw_and_uses_snapshot_or_fallback_with_bw(self):
         self.db.execute('UPDATE exercise SET isNegativeWeight = 1 WHERE id = 1')
-        summary = self.run_query('SessionDao.kt', 'observeAllSummaries')[0]
+        self.db.execute('UPDATE set_log SET kg = -30 WHERE id = 3')
+        summary = self.run_query('SessionDao.kt', 'observeAllSummaries', fallbackBodyWeightKg=None)[0]
         self.assertEqual((1, 0.0), (summary['setCount'], summary['totalVolume']))
+        # With fallback BW 70: 12 * (70 - 30) = 480
+        summary_fallback = self.run_query('SessionDao.kt', 'observeAllSummaries', fallbackBodyWeightKg=70.0)[0]
+        self.assertEqual((1, 480.0), (summary_fallback['setCount'], summary_fallback['totalVolume']))
+        # With per-set snapshot BW 70, changing fallback to 80 preserves 70 on historical set:
+        self.db.execute('UPDATE set_log SET bodyWeightKg = 70.0 WHERE id = 3')
+        summary_snapshot = self.run_query('SessionDao.kt', 'observeAllSummaries', fallbackBodyWeightKg=80.0)[0]
+        self.assertEqual((1, 480.0), (summary_snapshot['setCount'], summary_snapshot['totalVolume']))
         rows = self.run_query('SessionDao.kt', 'loggedSetsBetween', startInclusive=200, endExclusive=300)
         self.assertEqual(1, rows[0]['isNegativeWeight'])
+        self.assertEqual(70.0, rows[0]['bodyWeightKg'])
 
     def test_history_hints_skip_drafts_and_skipped_occurrences(self):
         params = dict(exerciseId=1, setNumber=1, side='RIGHT', beforeStartedAtEpochMs=300)
@@ -112,7 +121,7 @@ class LoggedSetQueriesTest(unittest.TestCase):
         self.assertEqual(original_sets, self.db.execute('SELECT * FROM set_log ORDER BY id').fetchall())
         occurrences = self.db.execute('SELECT id, orderInSession FROM session_exercise ORDER BY orderInSession')
         self.assertEqual([(1, 0), (2, 1)], [tuple(row) for row in occurrences])
-        summaries = self.run_query('SessionDao.kt', 'observeAllSummaries')
+        summaries = self.run_query('SessionDao.kt', 'observeAllSummaries', fallbackBodyWeightKg=None)
         self.assertEqual(1, len(summaries))
         self.assertEqual((1, 2, 3, 316), tuple(summaries[0][key] for key in (
             'id', 'exerciseCount', 'setCount', 'totalVolume',

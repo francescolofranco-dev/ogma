@@ -87,6 +87,21 @@ class PersonalRecordsTest {
         assertTrue(PersonalRecordType.ESTIMATED_1RM in records)
     }
 
+    @Test
+    fun assistedZeroKgSetEarnsEstimatedOneRmAndVolumeRecordWithBodyWeight() {
+        val points = aggregateSessions(
+            listOf(
+                row(1, 0, 8, -30.0),
+                row(2, 7, 7, 0.0),
+            ),
+            isNegativeWeight = true,
+            fallbackBodyWeightKg = 70.0,
+        )
+        val records = detectPersonalRecords(points, false)[2L].orEmpty()
+        assertTrue(PersonalRecordType.ESTIMATED_1RM in records)
+        assertTrue(PersonalRecordType.SESSION_VOLUME in records)
+    }
+
     private fun row(
         sessionId: Long,
         day: Long,

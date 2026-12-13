@@ -8,7 +8,9 @@ import dev.francescolofranco.gymtracker.domain.WeekMode
 import dev.francescolofranco.gymtracker.domain.ExerciseSide
 import dev.francescolofranco.gymtracker.ui.screens.exercises.aggregateSessions
 import dev.francescolofranco.gymtracker.ui.screens.exercises.detectPersonalRecords
+import dev.francescolofranco.gymtracker.ui.screens.exercises.effectiveLoadKg
 import dev.francescolofranco.gymtracker.ui.screens.exercises.epley1Rm
+import dev.francescolofranco.gymtracker.ui.screens.exercises.setVolumeKg
 import dev.francescolofranco.gymtracker.ui.theme.BrandLime
 import dev.francescolofranco.gymtracker.ui.theme.SlateSubtext
 import dev.francescolofranco.gymtracker.ui.theme.SurfaceChip
@@ -103,7 +105,10 @@ fun previousOf(current: DateRange): DateRange {
     )
 }
 
-fun computeMuscleVolumes(rows: List<StatSetRow>): Map<Muscle, MuscleVolume> {
+fun computeMuscleVolumes(
+    rows: List<StatSetRow>,
+    fallbackBodyWeightKg: Double? = null,
+): Map<Muscle, MuscleVolume> {
     val directSets = HashMap<Muscle, Double>()
     val indirectSets = HashMap<Muscle, Double>()
     val directVol = HashMap<Muscle, Double>()
@@ -111,7 +116,7 @@ fun computeMuscleVolumes(rows: List<StatSetRow>): Map<Muscle, MuscleVolume> {
     val byMuscleByExercise = HashMap<Muscle, HashMap<Long, ExerciseAccumulator>>()
 
     rows.forEach { r ->
-        val setVol = if (r.isNegativeWeight) 0.0 else (r.kg ?: 0.0).coerceAtLeast(0.0) * r.reps
+        val setVol = setVolumeKg(r.kg, r.reps, r.isNegativeWeight, r.bodyWeightKg ?: fallbackBodyWeightKg)
         // Left/right logs are each half of one bilateral-equivalent working set. Their tonnage
         // remains additive: 10 kg × 10 on each arm really is 200 kg of external work.
         // Side is stored on the historical set itself, so later editing the exercise's
@@ -213,15 +218,18 @@ data class ExerciseProgressSignal(
 fun computeExerciseProgress(
     currentRows: List<StatSetRow>,
     previousRows: List<StatSetRow>,
+    fallbackBodyWeightKg: Double? = null,
 ): List<ExerciseProgressSignal> {
     val previousByExercise = previousRows.groupBy { it.exerciseId }
     return currentRows.groupBy { it.exerciseId }.mapNotNull { (exerciseId, rows) ->
         val first = rows.firstOrNull() ?: return@mapNotNull null
-        val currentValue = headlineValue(rows, first.isBodyweight, first.isNegativeWeight) ?: return@mapNotNull null
+        val currentValue = headlineValue(rows, first.isBodyweight, first.isNegativeWeight, fallbackBodyWeightKg)
+            ?: return@mapNotNull null
         val previousValue = headlineValue(
             previousByExercise[exerciseId].orEmpty(),
             first.isBodyweight,
             first.isNegativeWeight,
+            fallbackBodyWeightKg,
         )
         ExerciseProgressSignal(
             exerciseId = exerciseId,
@@ -242,14 +250,18 @@ private fun headlineValue(
     rows: List<StatSetRow>,
     isBodyweight: Boolean,
     isNegativeWeight: Boolean = false,
+    fallbackBodyWeightKg: Double? = null,
 ): Double? =
     if (isBodyweight) {
         rows.maxOfOrNull { it.reps.toDouble() }
     } else {
         rows.mapNotNull { row ->
-            row.kg
-                ?.let { if (isNegativeWeight && it > 0.0) -it else it }
-                ?.takeIf { it != 0.0 }
+            effectiveLoadKg(
+                rawKg = row.kg,
+                isNegativeWeight = isNegativeWeight,
+                bodyWeightKg = row.bodyWeightKg ?: fallbackBodyWeightKg,
+            )
+                ?.takeIf { isNegativeWeight || it != 0.0 }
                 ?.let { epley1Rm(it, row.reps) }
         }.maxOrNull()
     }
@@ -257,7 +269,11 @@ private fun headlineValue(
 data class PersonalRecordActivity(val count: Int, val exerciseIds: Set<Long>)
 
 /** All-time PR events whose session falls inside the selected current period. */
-fun personalRecordActivity(allRows: List<StatSetRow>, current: DateRange): PersonalRecordActivity {
+fun personalRecordActivity(
+    allRows: List<StatSetRow>,
+    current: DateRange,
+    fallbackBodyWeightKg: Double? = null,
+): PersonalRecordActivity {
     var count = 0
     val exerciseIds = linkedSetOf<Long>()
     allRows.groupBy { it.exerciseId }.forEach { (exerciseId, rows) ->
@@ -265,6 +281,7 @@ fun personalRecordActivity(allRows: List<StatSetRow>, current: DateRange): Perso
         val points = aggregateSessions(
             rows.map(StatSetRow::toExerciseSetRow),
             isNegativeWeight = first.isNegativeWeight,
+            fallbackBodyWeightKg = fallbackBodyWeightKg,
         )
         val records = detectPersonalRecords(points, first.isBodyweight)
         points.forEach { point ->
@@ -285,4 +302,5 @@ private fun StatSetRow.toExerciseSetRow() = ExerciseSetRow(
     kg = kg,
     setNumber = setNumber,
     side = side,
+    bodyWeightKg = bodyWeightKg,
 )

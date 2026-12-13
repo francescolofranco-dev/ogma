@@ -60,7 +60,8 @@ internal fun validateBackupData(
     if (setLogs.any {
             it.sessionExerciseId !in sessionExercisesById ||
                 (it.reps ?: 0) < 0 ||
-                it.kg?.let { kg -> !kg.isFinite() || kg < -9999.0 || kg > 9999.0 } == true
+                it.kg?.let { kg -> !kg.isFinite() || kg < -9999.0 || kg > 9999.0 } == true ||
+                it.bodyWeightKg?.let { bw -> !bw.isFinite() || bw <= 0.0 || bw > 9999.0 } == true
         }
     ) {
         throw BackupParseException("Backup contains an invalid or orphaned set.")

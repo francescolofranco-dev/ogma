@@ -19,6 +19,7 @@ data class SettingsContent(
     val unit: WeightUnit,
     val keepScreenOnDuringSession: Boolean,
     val timerOverlayEnabled: Boolean,
+    val bodyWeightKg: Double? = null,
 )
 
 @HiltViewModel
@@ -31,11 +32,14 @@ class SettingsViewModel @Inject constructor(
         prefs.unit,
         prefs.keepScreenOnDuringSession,
         prefs.timerOverlayEnabled,
-    ) { unit, keepScreenOn, timerOverlayEnabled ->
-        SettingsContent(unit, keepScreenOn, timerOverlayEnabled)
+        prefs.bodyWeightKg,
+    ) { unit, keepScreenOn, timerOverlayEnabled, bodyWeightKg ->
+        SettingsContent(unit, keepScreenOn, timerOverlayEnabled, bodyWeightKg)
     }.asLoadableState(viewModelScope)
 
     fun setUnit(u: WeightUnit) = viewModelScope.launch { prefs.setUnit(u) }
+
+    fun setBodyWeightKg(kg: Double?) = viewModelScope.launch { prefs.setBodyWeightKg(kg) }
 
     fun setTimerOverlayEnabled(enabled: Boolean) = viewModelScope.launch {
         prefs.setTimerOverlayEnabled(enabled)

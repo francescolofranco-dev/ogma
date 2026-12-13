@@ -26,6 +26,7 @@ data class SetLogEntity(
     val side: ExerciseSide = ExerciseSide.BOTH,
     val reps: Int? = null,
     val kg: Double? = null,
+    val bodyWeightKg: Double? = null,
     val isSkipped: Boolean = false,
     val loggedAt: Instant? = null
 )

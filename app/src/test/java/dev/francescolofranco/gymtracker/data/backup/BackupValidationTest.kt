@@ -175,5 +175,22 @@ class BackupValidationTest {
         val v8Parsed = importer.parseBackup(backupJson(schemaVersion = 8, kgs = listOf(-35.0, -10.0, 0.0)))
         assertFalse(v8Parsed.exercises.single().isNegativeWeight)
         assertEquals(listOf(-35.0, -10.0, 0.0), v8Parsed.setLogs.map { it.kg })
+        assertEquals(listOf(null, null, null), v8Parsed.setLogs.map { it.bodyWeightKg })
+    }
+
+    @Test
+    fun invalidBodyWeightOnSetIsRejected() {
+        listOf(0.0, -70.0, 10000.0, Double.NaN, Double.POSITIVE_INFINITY).forEach { invalidBw ->
+            assertThrows(BackupParseException::class.java) {
+                validateBackupData(
+                    listOf(exercise),
+                    emptyList(),
+                    emptyList(),
+                    listOf(session),
+                    listOf(sessionExercise),
+                    listOf(set.copy(bodyWeightKg = invalidBw)),
+                )
+            }
+        }
     }
 }

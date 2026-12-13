@@ -76,7 +76,8 @@ interface ExerciseDao {
                sl.reps AS reps,
                sl.kg AS kg,
                sl.setNumber AS setNumber,
-               sl.side AS side
+               sl.side AS side,
+               sl.bodyWeightKg AS bodyWeightKg
         FROM set_log sl
         JOIN session_exercise se ON sl.sessionExerciseId = se.id AND se.isSkipped = 0
         JOIN session s ON se.sessionId = s.id

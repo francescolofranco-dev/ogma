@@ -88,8 +88,13 @@ import dev.francescolofranco.gymtracker.ui.components.LogoVariant
 import dev.francescolofranco.gymtracker.ui.components.ErrorPane
 import dev.francescolofranco.gymtracker.ui.components.Loadable
 import dev.francescolofranco.gymtracker.ui.components.LoadingPane
+import dev.francescolofranco.gymtracker.ui.components.NumpadSheet
 import dev.francescolofranco.gymtracker.ui.motion.GymMotion
 import dev.francescolofranco.gymtracker.ui.review.openStoreReviews
+import dev.francescolofranco.gymtracker.ui.screens.sessions.convertFromKg
+import dev.francescolofranco.gymtracker.ui.screens.sessions.convertToKg
+import dev.francescolofranco.gymtracker.ui.screens.sessions.formatWeightNumber
+import dev.francescolofranco.gymtracker.ui.screens.sessions.label
 import dev.francescolofranco.gymtracker.ui.theme.BrandLime
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnPrimary
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnSurface
@@ -142,6 +147,7 @@ fun SettingsScreen(
     }
 
     var confirmRecovery by remember { mutableStateOf(false) }
+    var showBodyWeightNumpad by remember { mutableStateOf(false) }
     var showAboutPopup by remember { mutableStateOf(false) }
     var showTipJar by remember { mutableStateOf(false) }
     val openTipJar = {
@@ -221,6 +227,12 @@ fun SettingsScreen(
                     )
                     SettingsGroupCard {
                         UnitsRow(unit = settings.unit, onChange = settingsViewModel::setUnit)
+                        SettingsGroupDivider()
+                        BodyWeightRow(
+                            bodyWeightKg = settings.bodyWeightKg,
+                            unit = settings.unit,
+                            onClick = { showBodyWeightNumpad = true },
+                        )
                         SettingsGroupDivider()
                         KeepScreenOnRow(
                             enabled = settings.keepScreenOnDuringSession,
@@ -524,6 +536,35 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = driveViewModel::dismissRestorePreview) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showBodyWeightNumpad && settings != null) {
+        val unit = settings.unit
+        val initialDisplay = settings.bodyWeightKg?.let { convertFromKg(it, unit) } ?: 0.0
+        var draftValue by remember(showBodyWeightNumpad, initialDisplay) { mutableStateOf(initialDisplay) }
+        var edited by remember(showBodyWeightNumpad) { mutableStateOf(false) }
+        NumpadSheet(
+            initialValue = initialDisplay,
+            allowDecimal = true,
+            allowNegative = false,
+            minValue = 0.0,
+            maxValue = if (unit == WeightUnit.KG) 500.0 else 1100.0,
+            label = "Bodyweight",
+            unitLabel = unit.label(),
+            onValueChange = { v ->
+                if (v != initialDisplay || edited) {
+                    draftValue = v
+                    edited = true
+                }
+            },
+            onDismiss = {
+                if (edited) {
+                    val kg = if (draftValue <= 0.0) null else convertToKg(draftValue, unit)
+                    settingsViewModel.setBodyWeightKg(kg)
+                }
+                showBodyWeightNumpad = false
             },
         )
     }
@@ -937,6 +978,68 @@ private fun SettingsSwitchRow(
                 uncheckedTrackColor = SurfaceControl,
             ),
         )
+    }
+}
+
+@Composable
+private fun BodyWeightRow(
+    bodyWeightKg: Double?,
+    unit: WeightUnit,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .semantics { role = Role.Button }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "BODYWEIGHT",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = OswaldFontFamily,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.45.sp,
+                ),
+                color = DarkOnSurface,
+            )
+            Text(
+                text = "Used for assisted exercise 1RM and volume",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = SpaceGroteskFontFamily,
+                    fontSize = 12.sp,
+                ),
+                color = OliveSubtext,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(2.dp))
+                .background(SurfaceChip)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = if (bodyWeightKg != null) {
+                    "${formatWeightNumber(convertFromKg(bodyWeightKg, unit))} ${unit.label().uppercase()}"
+                } else {
+                    "NOT SET"
+                },
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = SpaceGroteskFontFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                ),
+                color = if (bodyWeightKg != null) BrandLime else OliveSubtext,
+            )
+        }
     }
 }
 

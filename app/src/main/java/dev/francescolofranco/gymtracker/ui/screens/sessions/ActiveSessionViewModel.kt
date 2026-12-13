@@ -53,6 +53,7 @@ data class ActiveSessionContent(
     val details: List<SessionExerciseDetail>,
     val unit: WeightUnit,
     val keepScreenOn: Boolean,
+    val bodyWeightKg: Double? = null,
 )
 
 @HiltViewModel
@@ -61,7 +62,7 @@ class ActiveSessionViewModel @Inject constructor(
     private val repo: SessionRepository,
     private val idleScheduler: IdleSessionScheduler,
     private val timer: TimerController,
-    userPrefs: UserPrefs,
+    private val userPrefs: UserPrefs,
 ) : RetryableViewModel() {
 
     private val sessionId: Long = checkNotNull(savedState.get<Long>(SessionRoutes.ACTIVE_ARG))
@@ -71,8 +72,9 @@ class ActiveSessionViewModel @Inject constructor(
         repo.observeExerciseDetails(sessionId),
         userPrefs.unit,
         userPrefs.keepScreenOnDuringSession,
-    ) { session, details, unit, keepScreenOn ->
-        ActiveSessionContent(session, details, unit, keepScreenOn)
+        userPrefs.bodyWeightKg,
+    ) { session, details, unit, keepScreenOn, bodyWeightKg ->
+        ActiveSessionContent(session, details, unit, keepScreenOn, bodyWeightKg)
     }.asLoadableState(viewModelScope)
 
     /*
@@ -125,14 +127,17 @@ class ActiveSessionViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetHints())
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val personalRecords: StateFlow<Map<Long, Set<PersonalRecordType>>> = details
-        .map { items ->
-            items
-                .distinctBy { it.exercise.id }
-                .map { Triple(it.exercise.id, it.exercise.isBodyweight, it.exercise.isNegativeWeight) }
-        }
-        .distinctUntilChanged()
-        .flatMapLatest { exercises ->
+    val personalRecords: StateFlow<Map<Long, Set<PersonalRecordType>>> = combine(
+        details
+            .map { items ->
+                items
+                    .distinctBy { it.exercise.id }
+                    .map { Triple(it.exercise.id, it.exercise.isBodyweight, it.exercise.isNegativeWeight) }
+            }
+            .distinctUntilChanged(),
+        userPrefs.bodyWeightKg,
+    ) { exercises, bodyWeightKg -> exercises to bodyWeightKg }
+        .flatMapLatest { (exercises, bodyWeightKg) ->
             if (exercises.isEmpty()) {
                 flowOf(emptyMap())
             } else {
@@ -143,7 +148,11 @@ class ActiveSessionViewModel @Inject constructor(
                 }) { histories ->
                     histories.associate { (meta, rows) ->
                         val (exerciseId, isBodyweight, isNegativeWeight) = meta
-                        val points = aggregateSessions(rows, isNegativeWeight = isNegativeWeight)
+                        val points = aggregateSessions(
+                            rows,
+                            isNegativeWeight = isNegativeWeight,
+                            fallbackBodyWeightKg = bodyWeightKg,
+                        )
                         exerciseId to detectPersonalRecords(points, isBodyweight)
                             .getOrElse(sessionId) { emptySet() }
                     }
@@ -212,7 +221,8 @@ class ActiveSessionViewModel @Inject constructor(
     }
 
     fun logSet(setLogId: Long, reps: Int, kg: Double) = viewModelScope.launch {
-        repo.logSet(setLogId, reps = reps, kg = kg)
+        val bw = userPrefs.bodyWeightKg.first()
+        repo.logSet(setLogId, reps = reps, kg = kg, bodyWeightKg = bw)
         // First ✓ implies the user has actually started; auto-promote a draft so it stops
         // being hidden from the home screen.
         repo.acceptSession(sessionId)

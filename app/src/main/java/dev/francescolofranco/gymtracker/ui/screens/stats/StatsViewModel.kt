@@ -77,9 +77,10 @@ class StatsViewModel @Inject constructor(
         periodData,
         prefs.unit,
         repo.observeAllSummaries(),
-    ) { data, unit, summaries ->
-        val currentVolumes = computeMuscleVolumes(data.rows)
-        val previousVolumes = computeMuscleVolumes(data.previousRows)
+        prefs.bodyWeightKg,
+    ) { data, unit, summaries, bodyWeightKg ->
+        val currentVolumes = computeMuscleVolumes(data.rows, fallbackBodyWeightKg = bodyWeightKg)
+        val previousVolumes = computeMuscleVolumes(data.previousRows, fallbackBodyWeightKg = bodyWeightKg)
         StatsUiState(
             period = data.period,
             unit = unit,
@@ -88,8 +89,16 @@ class StatsViewModel @Inject constructor(
             currentPeriod = aggregate(summaries, data.currentRange, data.rows.size),
             previousPeriod = aggregate(summaries, data.previousRange, data.previousRows.size),
             muscleChanges = meaningfulMuscleChanges(currentVolumes, previousVolumes, data.period),
-            exerciseProgress = computeExerciseProgress(data.rows, data.previousRows),
-            personalRecords = personalRecordActivity(data.historyRows, data.currentRange),
+            exerciseProgress = computeExerciseProgress(
+                data.rows,
+                data.previousRows,
+                fallbackBodyWeightKg = bodyWeightKg,
+            ),
+            personalRecords = personalRecordActivity(
+                data.historyRows,
+                data.currentRange,
+                fallbackBodyWeightKg = bodyWeightKg,
+            ),
         )
     }
         .flowOn(Dispatchers.Default)

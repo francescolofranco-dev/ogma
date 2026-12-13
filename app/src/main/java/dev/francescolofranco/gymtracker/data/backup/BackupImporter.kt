@@ -277,6 +277,11 @@ private fun JSONObject.parseSetLog(): SetLogEntity = SetLogEntity(
     },
     reps = if (isNull("reps")) null else optInt("reps"),
     kg = if (isNull("kg")) null else optDouble("kg"),
+    bodyWeightKg = if (isNull("bodyWeightKg") || !has("bodyWeightKg")) {
+        null
+    } else {
+        optDouble("bodyWeightKg").takeIf { it.isFinite() && it > 0.0 }
+    },
     isSkipped = getBoolean("isSkipped"),
     loggedAt = optStringOrNull("loggedAt")?.let { Instant.parse(it) },
 )

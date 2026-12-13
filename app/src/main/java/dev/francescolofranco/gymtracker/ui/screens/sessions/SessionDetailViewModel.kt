@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -41,7 +42,7 @@ class SessionDetailViewModel @Inject constructor(
     private val repo: SessionRepository,
     private val timer: TimerController,
     private val idleScheduler: IdleSessionScheduler,
-    userPrefs: UserPrefs,
+    private val userPrefs: UserPrefs,
 ) : RetryableViewModel() {
 
     private val sessionId: Long = checkNotNull(savedState.get<Long>(SessionRoutes.DETAIL_ARG))
@@ -107,7 +108,7 @@ class SessionDetailViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetHints())
 
     fun logSet(setLogId: Long, reps: Int, kg: Double) = viewModelScope.launch {
-        repo.logSet(setLogId, reps = reps, kg = kg)
+        repo.logSet(setLogId, reps = reps, kg = kg, bodyWeightKg = userPrefs.bodyWeightKg.first())
     }
 
     fun unlogSet(setLogId: Long) = viewModelScope.launch {

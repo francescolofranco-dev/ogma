@@ -14,12 +14,14 @@ import dev.francescolofranco.gymtracker.service.TimerController
 import dev.francescolofranco.gymtracker.ui.components.Loadable
 import dev.francescolofranco.gymtracker.ui.components.RetryableViewModel
 import dev.francescolofranco.gymtracker.work.IdleSessionScheduler
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -44,11 +46,11 @@ class SessionsViewModel @Inject constructor(
     private val userPrefs: UserPrefs,
 ) : RetryableViewModel() {
 
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val content: StateFlow<Loadable<SessionsContent>> = combine(
         combine(
             repo.observeActive(),
-            repo.observeAllSummaries(),
+            userPrefs.bodyWeightKg.flatMapLatest { bw -> repo.observeAllSummaries(bw) },
             userPrefs.unit,
         ) { active, past, unit -> Triple(active, past, unit) },
         templates.observeNextSuggestion(),

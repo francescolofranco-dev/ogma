@@ -4,6 +4,7 @@ import dev.francescolofranco.gymtracker.data.db.projections.StatSetRow
 import dev.francescolofranco.gymtracker.domain.ExerciseSide
 import dev.francescolofranco.gymtracker.domain.Muscle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -142,6 +143,24 @@ class VolumeMathTest {
         assertEquals(50.0, signal.percentChange!!, 1e-9)
     }
 
+    @Test
+    fun `assisted sets with bodyweight compute lifted volume and progress`() {
+        val setWithSnapshot = row(reps = 8, kg = -30.0, negativeWeight = true, bodyWeightKg = 70.0)
+        val setWithZeroAssist = row(reps = 7, kg = 0.0, negativeWeight = true, bodyWeightKg = 70.0)
+        val chest = computeMuscleVolumes(
+            listOf(setWithSnapshot, setWithZeroAssist),
+            fallbackBodyWeightKg = 80.0, // ignored because snapshot is 70.0
+        )[Muscle.CHEST]!!
+        // 8 * 40 + 7 * 70 = 320 + 490 = 810
+        assertEquals(810.0, chest.totalVolumeKg, 1e-9)
+
+        val previous = listOf(row(kg = -30.0, reps = 8, negativeWeight = true, bodyWeightKg = 70.0))
+        val current = listOf(row(kg = 0.0, reps = 7, negativeWeight = true, bodyWeightKg = 70.0))
+        val signal = computeExerciseProgress(current, previous).single()
+        assertEquals(70.0 * (1.0 + 7.0 / 30.0), signal.currentValue, 1e-9)
+        assertTrue(signal.percentChange!! > 0.0)
+    }
+
     private fun row(
         unilateral: Boolean = false,
         negativeWeight: Boolean = false,
@@ -151,6 +170,7 @@ class VolumeMathTest {
         startedAt: Instant = Instant.EPOCH,
         reps: Int = 10,
         kg: Double = 100.0,
+        bodyWeightKg: Double? = null,
     ) = StatSetRow(
         sessionId = sessionId,
         sessionStartedAt = startedAt,
@@ -165,5 +185,6 @@ class VolumeMathTest {
         side = side,
         reps = reps,
         kg = kg,
+        bodyWeightKg = bodyWeightKg,
     )
 }

@@ -24,6 +24,7 @@ data class ExerciseDetailContent(
     val exercise: ExerciseEntity?,
     val progress: List<SessionProgressPoint>,
     val unit: WeightUnit,
+    val bodyWeightKg: Double? = null,
 )
 
 @HiltViewModel
@@ -43,11 +44,17 @@ class ExerciseDetailViewModel @Inject constructor(
         repo.observeById(exerciseId),
         repo.observeSetHistory(exerciseId),
         userPrefs.unit,
-    ) { exercise, rows, unit ->
+        userPrefs.bodyWeightKg,
+    ) { exercise, rows, unit, bodyWeightKg ->
         ExerciseDetailContent(
             exercise,
-            aggregateSessions(rows, isNegativeWeight = exercise?.isNegativeWeight == true),
+            aggregateSessions(
+                rows,
+                isNegativeWeight = exercise?.isNegativeWeight == true,
+                fallbackBodyWeightKg = bodyWeightKg,
+            ),
             unit,
+            bodyWeightKg,
         )
     }
         .flowOn(Dispatchers.Default)

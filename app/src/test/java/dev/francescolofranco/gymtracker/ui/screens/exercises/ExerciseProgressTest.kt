@@ -193,16 +193,78 @@ class ExerciseProgressTest {
                 ProgressMetric.BestReps,
                 ProgressMetric.TotalReps,
             ),
-            metricsFor(isBodyweight = false, isNegativeWeight = true),
+            metricsFor(isBodyweight = false, isNegativeWeight = true, hasBodyWeight = false),
+        )
+        assertEquals(
+            listOf(
+                ProgressMetric.Est1Rm,
+                ProgressMetric.TopSet,
+                ProgressMetric.Volume,
+                ProgressMetric.BestReps,
+            ),
+            metricsFor(isBodyweight = false, isNegativeWeight = true, hasBodyWeight = true),
         )
     }
 
-    private fun setRow(sessionId: Long, day: Long, setNumber: Int, reps: Int, kg: Double?) =
-        ExerciseSetRow(
-            sessionId = sessionId,
-            sessionStartedAt = Instant.EPOCH.plusSeconds(day * 86_400),
-            reps = reps,
-            kg = kg,
-            setNumber = setNumber,
+    @Test
+    fun aggregateSessions_assistedZeroKgSetCountsAndBeatsAssistedSet() {
+        val rows = listOf(
+            setRow(sessionId = 1, day = 0, setNumber = 1, reps = 7, kg = 0.0),
+            setRow(sessionId = 1, day = 0, setNumber = 2, reps = 8, kg = -30.0),
         )
+
+        val withoutBw = aggregateSessions(rows, isNegativeWeight = true).single()
+        assertEquals(0.0, withoutBw.topSetKg!!, 1e-9)
+        assertEquals(7, withoutBw.topSetReps)
+        assertEquals(0.0, withoutBw.bestE1rmKg!!, 1e-9)
+
+        val withBw = aggregateSessions(rows, isNegativeWeight = true, fallbackBodyWeightKg = 70.0).single()
+        assertEquals(0.0, withBw.topSetKg!!, 1e-9)
+        assertEquals(7, withBw.topSetReps)
+        assertEquals(epley1Rm(70.0, 7), withBw.bestE1rmKg!!, 1e-9)
+        // 7 * 70 + 8 * (70 - 30) = 490 + 320 = 810
+        assertEquals(810.0, withBw.volumeKg, 1e-9)
+    }
+
+    @Test
+    fun aggregateSessions_assistedUsesPerSetBodyWeightSnapshotOverFallback() {
+        val rows = listOf(
+            setRow(sessionId = 1, day = 0, setNumber = 1, reps = 8, kg = -30.0, bodyWeightKg = 70.0),
+            setRow(sessionId = 2, day = 7, setNumber = 1, reps = 8, kg = -30.0, bodyWeightKg = null),
+        )
+
+        val points = aggregateSessions(rows, isNegativeWeight = true, fallbackBodyWeightKg = 80.0)
+        // Session 1 keeps its 70 kg snapshot: lifted load = 40 kg -> 320 kg volume, e1RM(40, 8)
+        assertEquals(320.0, points[0].volumeKg, 1e-9)
+        assertEquals(epley1Rm(40.0, 8), points[0].bestE1rmKg!!, 1e-9)
+        // Session 2 has no snapshot so falls back to current 80 kg: lifted load = 50 kg -> 400 kg volume
+        assertEquals(400.0, points[1].volumeKg, 1e-9)
+        assertEquals(epley1Rm(50.0, 8), points[1].bestE1rmKg!!, 1e-9)
+    }
+
+    @Test
+    fun aggregateSessions_assistanceExceedingBodyWeightClampsLoadAndVolumeToZero() {
+        val rows = listOf(
+            setRow(sessionId = 1, day = 0, setNumber = 1, reps = 8, kg = -80.0, bodyWeightKg = 70.0),
+        )
+        val p = aggregateSessions(rows, isNegativeWeight = true).single()
+        assertEquals(0.0, p.volumeKg, 1e-9)
+        assertEquals(0.0, p.bestE1rmKg!!, 1e-9)
+    }
+
+    private fun setRow(
+        sessionId: Long,
+        day: Long,
+        setNumber: Int,
+        reps: Int,
+        kg: Double?,
+        bodyWeightKg: Double? = null,
+    ) = ExerciseSetRow(
+        sessionId = sessionId,
+        sessionStartedAt = Instant.EPOCH.plusSeconds(day * 86_400),
+        reps = reps,
+        kg = kg,
+        setNumber = setNumber,
+        bodyWeightKg = bodyWeightKg,
+    )
 }
