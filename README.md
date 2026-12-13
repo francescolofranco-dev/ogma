@@ -146,6 +146,18 @@ Google Play only accepts each `versionCode` once, so a manual run (Actions → P
 on a commit that has not been published yet. The very first upload of a new Play app has to be done
 by hand in Play Console; the Play Developer API cannot create apps.
 
+### Tip jar (Google Play Billing)
+
+The "Buy me a coffee" tip jar in **Settings** and the **About** dialog uses Google Play Billing
+consumable one-time products. Create and activate these three product IDs in **Google Play Console →
+Monetize with Play → Products → One-time products**:
+
+- `tip_coffee_small` (Espresso)
+- `tip_coffee_medium` (Coffee)
+- `tip_coffee_large` (Double Shot)
+
+Tips are voluntary and do not unlock any features or content.
+
 ## Project Structure
 
 - `app/src/main/java/dev/francescolofranco/gymtracker/data`: database, repositories, preferences, and backup code.

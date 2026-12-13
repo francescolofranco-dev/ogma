@@ -45,4 +45,17 @@
     <string name="rate_app_not_now">NOT NOW</string>
     <string name="rate_app_dont_ask_again">DON\'T ASK AGAIN</string>
     <string name="rate_app_unavailable">Could not open Google Play.</string>
+
+    <!-- Tip jar -->
+    <string name="tip_jar_title">Buy me a coffee</string>
+    <string name="tip_jar_subtitle">Optional tip to support Ogma development</string>
+    <string name="tip_jar_badge">SUPPORT</string>
+    <string name="tip_jar_dialog_subtitle">Support independent development</string>
+    <string name="tip_jar_voluntary_note">Ogma is free with no ads or subscriptions. Tips are completely optional and don\'t unlock extra features.</string>
+    <string name="tip_jar_loading">Loading tip options…</string>
+    <string name="tip_jar_unavailable">Tips aren\'t available right now. Check your connection or Google Play account and try again.</string>
+    <string name="tip_jar_retry">Retry</string>
+    <string name="tip_jar_close">Close</string>
+    <string name="tip_jar_thank_you_title">Thank you for the support!</string>
+    <string name="tip_jar_thank_you_body">Your coffee helps keep Ogma free and offline-first.</string>
 </resources>

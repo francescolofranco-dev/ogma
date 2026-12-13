@@ -186,6 +186,12 @@ object GymIcons {
             "Q22 17 20.3 18.2 M5.5 9 L5 10.5 C3 11.3 2 12.8 2 14.7 C2 17.2 4 19 7 19 H15 " +
             "M3 3 L21 21",
     )
+    val Coffee by outline(
+        "Coffee",
+        "M5 9 H16 V15 A5 5 0 0 1 11 20 H10 A5 5 0 0 1 5 15 Z " +
+            "M16 10.5 H18.5 A2.5 2.5 0 0 1 18.5 15.5 H16 " +
+            "M8.5 5 Q9.5 3.5 8.5 2 M12.5 5 Q13.5 3.5 12.5 2",
+    )
 
     private fun outline(
         name: String,

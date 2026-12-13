@@ -123,11 +123,13 @@ fun SettingsScreen(
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
     driveViewModel: DriveBackupViewModel = hiltViewModel(),
+    tipJarViewModel: TipJarViewModel = hiltViewModel(),
 ) {
     val loadableSettings by settingsViewModel.content.collectAsStateWithLifecycle()
     val settings = (loadableSettings as? Loadable.Ready)?.value
     val backupState by backupViewModel.state.collectAsStateWithLifecycle()
     val driveState by driveViewModel.state.collectAsStateWithLifecycle()
+    val tipJarState by tipJarViewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -141,6 +143,11 @@ fun SettingsScreen(
 
     var confirmRecovery by remember { mutableStateOf(false) }
     var showAboutPopup by remember { mutableStateOf(false) }
+    var showTipJar by remember { mutableStateOf(false) }
+    val openTipJar = {
+        showTipJar = true
+        tipJarViewModel.loadProducts()
+    }
 
     val createDoc = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -173,6 +180,13 @@ fun SettingsScreen(
         if (!text.isNullOrBlank()) {
             snackbar.showSnackbar(text)
             driveViewModel.consumeMessage()
+        }
+    }
+    LaunchedEffect(tipJarState.message, tipJarState.error) {
+        val text = tipJarState.error ?: tipJarState.message
+        if (!text.isNullOrBlank()) {
+            snackbar.showSnackbar(text)
+            tipJarViewModel.consumeMessage()
         }
     }
 
@@ -403,6 +417,16 @@ fun SettingsScreen(
                         )
                         SettingsGroupDivider()
                         AboutRow(onClick = { showAboutPopup = true })
+                        SettingsGroupDivider()
+                        SettingsRow(
+                            icon = GymIcons.Coffee,
+                            iconTint = BrandLime,
+                            title = stringResource(R.string.tip_jar_title),
+                            subtitle = stringResource(R.string.tip_jar_subtitle),
+                            badgeText = stringResource(R.string.tip_jar_badge),
+                            badgeColor = BrandLime,
+                            onClick = openTipJar,
+                        )
                     }
                 }
             }
@@ -414,7 +438,26 @@ fun SettingsScreen(
     }
 
     if (showAboutPopup) {
-        OgmaAboutDialog(onDismiss = { showAboutPopup = false })
+        OgmaAboutDialog(
+            onDismiss = { showAboutPopup = false },
+            onOpenTipJar = openTipJar,
+        )
+    }
+
+    if (showTipJar) {
+        TipJarDialog(
+            state = tipJarState,
+            onPurchase = { productId ->
+                context.findActivity()?.let { activity ->
+                    tipJarViewModel.purchase(activity, productId)
+                }
+            },
+            onRetry = { tipJarViewModel.loadProducts(force = true) },
+            onDismiss = {
+                showTipJar = false
+                tipJarViewModel.dismissThankYou()
+            },
+        )
     }
 
     backupState.preview?.let { preview ->
@@ -1192,7 +1235,10 @@ private val TRAINING_TIPS = listOf(
 )
 
 @Composable
-private fun OgmaAboutDialog(onDismiss: () -> Unit) {
+private fun OgmaAboutDialog(
+    onDismiss: () -> Unit,
+    onOpenTipJar: () -> Unit,
+) {
     val appName = stringResource(R.string.app_name)
     var tipIndex by remember { mutableIntStateOf(0) }
     val currentTip = TRAINING_TIPS[tipIndex]
@@ -1336,17 +1382,50 @@ private fun OgmaAboutDialog(onDismiss: () -> Unit) {
                 )
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(SurfaceElevated)
+                        .border(1.dp, EditorialBorder, RoundedCornerShape(2.dp))
+                        .clickable {
+                            onDismiss()
+                            onOpenTipJar()
+                        }
+                        .semantics { role = Role.Button },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = GymIcons.Coffee,
+                        contentDescription = null,
+                        tint = BrandLime,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.tip_jar_title).uppercase(),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = OswaldFontFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = DarkOnSurface,
+                    )
+                }
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .height(42.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(BrandLime)
-                        .clickable(onClick = onDismiss),
+                        .clickable(onClick = onDismiss)
+                        .semantics { role = Role.Button },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

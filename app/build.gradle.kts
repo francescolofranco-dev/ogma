@@ -133,6 +133,7 @@ dependencies {
 
     implementation(libs.play.services.auth)
     implementation(libs.okhttp)
+    implementation(libs.billing.ktx)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
