@@ -58,4 +58,49 @@
     <string name="tip_jar_close">Close</string>
     <string name="tip_jar_thank_you_title">Thank you for the support!</string>
     <string name="tip_jar_thank_you_body">Your coffee helps keep Ogma free and offline-first.</string>
+
+    <!-- Onboarding wizard -->
+    <string name="onboarding_settings_title">Quick-start guide</string>
+    <string name="onboarding_settings_subtitle">Review how Ogma works and calibrate basics</string>
+    <string name="onboarding_settings_badge">GUIDE</string>
+    <string name="onboarding_step_indicator">STEP %1$d OF %2$d</string>
+    <string name="onboarding_skip">SKIP</string>
+    <string name="onboarding_close">CLOSE</string>
+    <string name="onboarding_back">BACK</string>
+    <string name="onboarding_next">NEXT</string>
+    <string name="onboarding_done">DONE</string>
+
+    <string name="onboarding_welcome_title">TRACK YOUR LIFTS. OWN YOUR DATA.</string>
+    <string name="onboarding_welcome_subtitle">A fast, offline-first strength log built for the gym floor.</string>
+    <string name="onboarding_welcome_offline_title">OFFLINE-FIRST &amp; PRIVATE</string>
+    <string name="onboarding_welcome_offline_body">No account or sign-in required. Everything stays on your device, with optional file export or Google Drive backup.</string>
+    <string name="onboarding_welcome_tabs_title">FOUR FOCUSED TABS</string>
+    <string name="onboarding_welcome_restore_note">Restoring an earlier backup? Tap Skip and open Settings → Data &amp; Backup.</string>
+
+    <string name="onboarding_setup_title">CALIBRATE YOUR BASICS</string>
+    <string name="onboarding_setup_subtitle">Set your defaults now. You can change both anytime in Settings or on Sessions.</string>
+    <string name="onboarding_setup_unit_label">WEIGHT UNIT</string>
+    <string name="onboarding_setup_goal_label">WEEKLY SESSION GOAL</string>
+    <string name="onboarding_setup_goal_helper">Completed sessions in the last 7 days.</string>
+
+    <string name="onboarding_logging_title">FAST IN-GYM LOGGING</string>
+    <string name="onboarding_logging_subtitle">Built around quick one-handed gestures so you spend less time typing.</string>
+    <string name="onboarding_logging_weight_title">WEIGHT</string>
+    <string name="onboarding_logging_weight_body">Tap any weight cell to open the quick numpad.</string>
+    <string name="onboarding_logging_reps_title">REPS</string>
+    <string name="onboarding_logging_reps_body">Tap to edit, use − / +, or press and hold to scrub quickly.</string>
+    <string name="onboarding_logging_complete_title">COMPLETE OR SKIP</string>
+    <string name="onboarding_logging_complete_body">Tap the check to log a set (turns lime and starts the rest timer); long-press to skip a set.</string>
+    <string name="onboarding_logging_notes_title">NOTES &amp; REST TIMER</string>
+    <string name="onboarding_logging_notes_body">Carry-forward notes appear next workout, pinned notes stay until removed, and the rest timer tracks rest automatically.</string>
+
+    <string name="onboarding_first_title">READY FOR YOUR FIRST SESSION</string>
+    <string name="onboarding_first_subtitle">Start logging right away or set up reusable routines first.</string>
+    <string name="onboarding_first_blank_title">BLANK SESSION</string>
+    <string name="onboarding_first_blank_body">Jump straight in and add or create exercises on the fly from the picker.</string>
+    <string name="onboarding_first_template_title">TEMPLATES</string>
+    <string name="onboarding_first_template_body">Save reusable splits to pre-load exercises and your previous weights.</string>
+    <string name="onboarding_first_cta_start">START FIRST WORKOUT</string>
+    <string name="onboarding_first_cta_template">CREATE A TEMPLATE</string>
+    <string name="onboarding_first_cta_explore">EXPLORE ON MY OWN</string>
 </resources>

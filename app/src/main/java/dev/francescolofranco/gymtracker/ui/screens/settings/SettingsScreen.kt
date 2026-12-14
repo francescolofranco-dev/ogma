@@ -125,6 +125,7 @@ private val SNAPSHOT_LIST_HEIGHT =
 @Composable
 fun SettingsScreen(
     onOpenTemplates: () -> Unit,
+    onOpenWizard: () -> Unit = {},
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
     driveViewModel: DriveBackupViewModel = hiltViewModel(),
@@ -410,6 +411,16 @@ fun SettingsScreen(
                         title = "APP INFO & FEEDBACK",
                     )
                     SettingsGroupCard {
+                        SettingsRow(
+                            icon = GymIcons.Info,
+                            iconTint = BrandLime,
+                            title = stringResource(R.string.onboarding_settings_title),
+                            subtitle = stringResource(R.string.onboarding_settings_subtitle),
+                            badgeText = stringResource(R.string.onboarding_settings_badge),
+                            badgeColor = BrandLime,
+                            onClick = onOpenWizard,
+                        )
+                        SettingsGroupDivider()
                         SettingsRow(
                             icon = GymIcons.Star,
                             iconTint = BrandLime,

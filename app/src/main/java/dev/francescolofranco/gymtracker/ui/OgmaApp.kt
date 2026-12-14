@@ -1,5 +1,6 @@
 package dev.francescolofranco.gymtracker.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -28,7 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +64,9 @@ import dev.francescolofranco.gymtracker.ui.nav.TemplateRoutes
 import dev.francescolofranco.gymtracker.ui.nav.TopDestination
 import dev.francescolofranco.gymtracker.ui.screens.exercises.ExerciseDetailScreen
 import dev.francescolofranco.gymtracker.ui.screens.exercises.ExercisesScreen
+import dev.francescolofranco.gymtracker.ui.screens.onboarding.OnboardingHostState
+import dev.francescolofranco.gymtracker.ui.screens.onboarding.OnboardingViewModel
+import dev.francescolofranco.gymtracker.ui.screens.onboarding.OnboardingWizardScreen
 import dev.francescolofranco.gymtracker.ui.screens.restore.DriveRestorePrompt
 import dev.francescolofranco.gymtracker.ui.screens.sessions.ActiveSessionScreen
 import dev.francescolofranco.gymtracker.ui.screens.sessions.SessionCompletedScreen
@@ -74,8 +81,22 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OgmaApp() {
+fun OgmaApp(
+    onboardingViewModel: OnboardingViewModel = hiltViewModel(),
+) {
     val nav = rememberNavController()
+    val onboardingState by onboardingViewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(onboardingViewModel) {
+        onboardingViewModel.events.collect { event ->
+            when (event) {
+                is OnboardingViewModel.Event.OpenActiveSession ->
+                    nav.navigate(SessionRoutes.active(event.sessionId))
+                OnboardingViewModel.Event.OpenTemplates ->
+                    nav.navigate(TemplateRoutes.LIST)
+            }
+        }
+    }
     val fadeThroughEnter = fadeIn(
         animationSpec = tween(
             durationMillis = 100,
@@ -97,47 +118,59 @@ fun OgmaApp() {
             restoreState = true
         }
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-            NavHost(
-                navController = nav,
-                startDestination = TopDestination.Sessions.route,
-                modifier = Modifier.fillMaxSize(),
-                // Sequential fade-through: the outgoing destination reaches alpha 0 before the
-                // incoming one starts. The two layouts are never visible at the same time.
-                enterTransition = { fadeThroughEnter },
-                exitTransition = { fadeThroughExit },
-                popEnterTransition = { fadeThroughEnter },
-                popExitTransition = { fadeThroughExit },
+    when (val ready = onboardingState) {
+        OnboardingHostState.Loading -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(SurfaceDeep),
+            )
+        }
+        is OnboardingHostState.Ready -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
             ) {
-                composable(TopDestination.Sessions.route) {
-                    TopLevelScaffold(TopDestination.Sessions, navigateToTop) {
-                        SessionsScreen(
-                            onOpenActive = { id -> nav.navigate(SessionRoutes.active(id)) },
-                            onOpenCompleted = { id -> nav.navigate(SessionRoutes.complete(id)) },
-                            onOpenMonth = { month -> nav.navigate(SessionRoutes.historyMonth(month)) },
-                            onOpenTemplates = { nav.navigate(TemplateRoutes.LIST) },
-                        )
+                NavHost(
+                    navController = nav,
+                    startDestination = TopDestination.Sessions.route,
+                    modifier = Modifier.fillMaxSize(),
+                    // Sequential fade-through: the outgoing destination reaches alpha 0 before the
+                    // incoming one starts. The two layouts are never visible at the same time.
+                    enterTransition = { fadeThroughEnter },
+                    exitTransition = { fadeThroughExit },
+                    popEnterTransition = { fadeThroughEnter },
+                    popExitTransition = { fadeThroughExit },
+                ) {
+                    composable(TopDestination.Sessions.route) {
+                        TopLevelScaffold(TopDestination.Sessions, navigateToTop) {
+                            SessionsScreen(
+                                onOpenActive = { id -> nav.navigate(SessionRoutes.active(id)) },
+                                onOpenCompleted = { id -> nav.navigate(SessionRoutes.complete(id)) },
+                                onOpenMonth = { month -> nav.navigate(SessionRoutes.historyMonth(month)) },
+                                onOpenTemplates = { nav.navigate(TemplateRoutes.LIST) },
+                            )
+                        }
                     }
-                }
-                composable(TopDestination.Exercises.route) {
-                    TopLevelScaffold(TopDestination.Exercises, navigateToTop) {
-                        ExercisesScreen(onOpenDetail = { id -> nav.navigate(ExerciseRoutes.detail(id)) })
+                    composable(TopDestination.Exercises.route) {
+                        TopLevelScaffold(TopDestination.Exercises, navigateToTop) {
+                            ExercisesScreen(onOpenDetail = { id -> nav.navigate(ExerciseRoutes.detail(id)) })
+                        }
                     }
-                }
-                composable(TopDestination.Stats.route) {
-                    TopLevelScaffold(TopDestination.Stats, navigateToTop) {
-                        StatsScreen()
+                    composable(TopDestination.Stats.route) {
+                        TopLevelScaffold(TopDestination.Stats, navigateToTop) {
+                            StatsScreen()
+                        }
                     }
-                }
-                composable(TopDestination.Settings.route) {
-                    TopLevelScaffold(TopDestination.Settings, navigateToTop) {
-                        SettingsScreen(onOpenTemplates = { nav.navigate(TemplateRoutes.LIST) })
+                    composable(TopDestination.Settings.route) {
+                        TopLevelScaffold(TopDestination.Settings, navigateToTop) {
+                            SettingsScreen(
+                                onOpenTemplates = { nav.navigate(TemplateRoutes.LIST) },
+                                onOpenWizard = { onboardingViewModel.openFromSettings() },
+                            )
+                        }
                     }
-                }
 
                 composable(TemplateRoutes.LIST) {
                     TemplatesListScreen(
@@ -206,10 +239,31 @@ fun OgmaApp() {
                         onOpenExerciseStats = { exerciseId -> nav.navigate(ExerciseRoutes.detail(exerciseId)) },
                     )
                 }
+            }
+
+                AnimatedVisibility(
+                    visible = ready.visible,
+                    enter = fadeIn(tween(GymMotion.Standard, easing = GymMotion.EmphasizedEasing)),
+                    exit = fadeOut(tween(GymMotion.Quick, easing = GymMotion.ExitEasing)),
+                ) {
+                    OnboardingWizardScreen(
+                        unit = ready.unit,
+                        weeklyGoal = ready.weeklyGoal,
+                        isReplay = ready.isReplay,
+                        onUnitChange = onboardingViewModel::setUnit,
+                        onWeeklyGoalChange = onboardingViewModel::setWeeklyGoal,
+                        onStartFirstWorkout = onboardingViewModel::completeAndStartFirstWorkout,
+                        onOpenTemplates = onboardingViewModel::completeAndOpenTemplates,
+                        onDismiss = onboardingViewModel::dismiss,
+                    )
+                }
+            }
+
+            if (!ready.visible) {
+                DriveRestorePrompt()
+            }
         }
     }
-
-    DriveRestorePrompt()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

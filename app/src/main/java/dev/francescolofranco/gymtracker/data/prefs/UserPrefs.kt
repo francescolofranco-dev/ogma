@@ -39,6 +39,7 @@ open class UserPrefs(private val context: Context? = null) {
         val REVIEW_PROMPT_LAST_DISMISSED_AT = longPreferencesKey("review_prompt_last_dismissed_at")
         val REVIEW_PROMPT_COMPLETED_WORKOUTS_AT_DISMISS =
             intPreferencesKey("review_prompt_completed_workouts_at_dismiss")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
     }
 
     private val dataStore: DataStore<Preferences>? by lazy {
@@ -77,6 +78,10 @@ open class UserPrefs(private val context: Context? = null) {
 
     val hasOfferedDriveRestore: Flow<Boolean> = dataStore?.data?.map { p ->
         p[Keys.HAS_OFFERED_DRIVE_RESTORE] ?: false
+    } ?: flowOf(false)
+
+    open val hasCompletedOnboarding: Flow<Boolean> = dataStore?.data?.map { p ->
+        p[Keys.HAS_COMPLETED_ONBOARDING] ?: false
     } ?: flowOf(false)
 
     val keepScreenOnDuringSession: Flow<Boolean> = dataStore?.data?.map { p ->
@@ -161,5 +166,9 @@ open class UserPrefs(private val context: Context? = null) {
 
     open suspend fun optOutReviewPrompt() {
         dataStore?.edit { it[Keys.REVIEW_PROMPT_OPTED_OUT] = true }
+    }
+
+    open suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        dataStore?.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = completed }
     }
 }
