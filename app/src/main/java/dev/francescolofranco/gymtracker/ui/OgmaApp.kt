@@ -248,9 +248,11 @@ fun OgmaApp(
                 ) {
                     OnboardingWizardScreen(
                         unit = ready.unit,
+                        bodyWeightKg = ready.bodyWeightKg,
                         weeklyGoal = ready.weeklyGoal,
                         isReplay = ready.isReplay,
                         onUnitChange = onboardingViewModel::setUnit,
+                        onBodyWeightChange = onboardingViewModel::setBodyWeightKg,
                         onWeeklyGoalChange = onboardingViewModel::setWeeklyGoal,
                         onStartFirstWorkout = onboardingViewModel::completeAndStartFirstWorkout,
                         onOpenTemplates = onboardingViewModel::completeAndOpenTemplates,

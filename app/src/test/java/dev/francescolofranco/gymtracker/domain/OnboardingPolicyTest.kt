@@ -8,43 +8,13 @@ import org.junit.Test
 class OnboardingPolicyTest {
 
     @Test
-    fun freshInstallShowsWizardAndDoesNotSilentlyComplete() {
-        val decision = evaluateOnboarding(
-            hasCompletedOnboarding = false,
-            isDatabaseEmpty = true,
-        )
-        assertTrue(decision.shouldShowWizard)
-        assertFalse(decision.shouldMarkCompletedSilently)
+    fun showsWizardWhenNotCompletedYet() {
+        assertTrue(shouldShowOnboardingWizard(hasCompletedOnboarding = false))
     }
 
     @Test
-    fun existingUserUpgradingHidesWizardAndMarksCompletedSilently() {
-        val decision = evaluateOnboarding(
-            hasCompletedOnboarding = false,
-            isDatabaseEmpty = false,
-        )
-        assertFalse(decision.shouldShowWizard)
-        assertTrue(decision.shouldMarkCompletedSilently)
-    }
-
-    @Test
-    fun completedUserWithEmptyDatabaseDoesNotShowWizard() {
-        val decision = evaluateOnboarding(
-            hasCompletedOnboarding = true,
-            isDatabaseEmpty = true,
-        )
-        assertFalse(decision.shouldShowWizard)
-        assertFalse(decision.shouldMarkCompletedSilently)
-    }
-
-    @Test
-    fun completedUserWithExistingDataDoesNotShowWizard() {
-        val decision = evaluateOnboarding(
-            hasCompletedOnboarding = true,
-            isDatabaseEmpty = false,
-        )
-        assertFalse(decision.shouldShowWizard)
-        assertFalse(decision.shouldMarkCompletedSilently)
+    fun hidesWizardWhenAlreadyCompleted() {
+        assertFalse(shouldShowOnboardingWizard(hasCompletedOnboarding = true))
     }
 
     @Test

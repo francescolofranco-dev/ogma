@@ -60,7 +60,12 @@ import dev.francescolofranco.gymtracker.domain.WeightUnit
 import dev.francescolofranco.gymtracker.ui.components.AppLogo
 import dev.francescolofranco.gymtracker.ui.components.GymIcons
 import dev.francescolofranco.gymtracker.ui.components.LogoVariant
+import dev.francescolofranco.gymtracker.ui.components.NumpadSheet
 import dev.francescolofranco.gymtracker.ui.motion.GymMotion
+import dev.francescolofranco.gymtracker.ui.screens.sessions.convertFromKg
+import dev.francescolofranco.gymtracker.ui.screens.sessions.convertToKg
+import dev.francescolofranco.gymtracker.ui.screens.sessions.formatWeightNumber
+import dev.francescolofranco.gymtracker.ui.screens.sessions.label
 import dev.francescolofranco.gymtracker.ui.theme.BrandLime
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnPrimary
 import dev.francescolofranco.gymtracker.ui.theme.DarkOnSurface
@@ -79,9 +84,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnboardingWizardScreen(
     unit: WeightUnit,
+    bodyWeightKg: Double?,
     weeklyGoal: Int,
     isReplay: Boolean,
     onUnitChange: (WeightUnit) -> Unit,
+    onBodyWeightChange: (Double?) -> Unit,
     onWeeklyGoalChange: (Int) -> Unit,
     onStartFirstWorkout: () -> Unit,
     onOpenTemplates: () -> Unit,
@@ -148,8 +155,10 @@ fun OnboardingWizardScreen(
                 OnboardingStep.WELCOME -> WelcomeStep()
                 OnboardingStep.SETUP -> SetupStep(
                     unit = unit,
+                    bodyWeightKg = bodyWeightKg,
                     weeklyGoal = weeklyGoal,
                     onUnitChange = onUnitChange,
+                    onBodyWeightChange = onBodyWeightChange,
                     onWeeklyGoalChange = onWeeklyGoalChange,
                 )
                 OnboardingStep.LOGGING -> LoggingStep()
@@ -504,10 +513,14 @@ private fun TabSummaryRow(
 @Composable
 private fun SetupStep(
     unit: WeightUnit,
+    bodyWeightKg: Double?,
     weeklyGoal: Int,
     onUnitChange: (WeightUnit) -> Unit,
+    onBodyWeightChange: (Double?) -> Unit,
     onWeeklyGoalChange: (Int) -> Unit,
 ) {
+    var showBodyWeightNumpad by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -572,6 +585,59 @@ private fun SetupStep(
                 .background(SurfaceCard)
                 .border(1.dp, SubtleBorder, RoundedCornerShape(4.dp))
                 .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.onboarding_setup_bodyweight_label),
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.8.sp),
+                color = OliveSubtext,
+            )
+            val displayWeight = bodyWeightKg?.let {
+                "${formatWeightNumber(convertFromKg(it, unit))} ${unit.label()}"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(SurfaceControl)
+                    .border(1.dp, EditorialBorder, RoundedCornerShape(4.dp))
+                    .clickable { showBodyWeightNumpad = true }
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = displayWeight ?: stringResource(R.string.onboarding_setup_bodyweight_not_set),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (displayWeight != null) DarkOnSurface else MutedOlive,
+                )
+                Text(
+                    text = stringResource(
+                        if (displayWeight != null) {
+                            R.string.onboarding_setup_bodyweight_edit
+                        } else {
+                            R.string.onboarding_setup_bodyweight_tap
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.8.sp),
+                    color = BrandLime,
+                )
+            }
+            Text(
+                text = stringResource(R.string.onboarding_setup_bodyweight_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = SlateSubtext,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .background(SurfaceCard)
+                .border(1.dp, SubtleBorder, RoundedCornerShape(4.dp))
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -624,6 +690,34 @@ private fun SetupStep(
                 }
             }
         }
+    }
+
+    if (showBodyWeightNumpad) {
+        val initialDisplay = bodyWeightKg?.let { convertFromKg(it, unit) } ?: 0.0
+        var draftValue by remember(showBodyWeightNumpad, initialDisplay) { mutableStateOf(initialDisplay) }
+        var edited by remember(showBodyWeightNumpad) { mutableStateOf(false) }
+        NumpadSheet(
+            initialValue = initialDisplay,
+            allowDecimal = true,
+            allowNegative = false,
+            minValue = 0.0,
+            maxValue = if (unit == WeightUnit.KG) 500.0 else 1100.0,
+            label = "Bodyweight",
+            unitLabel = unit.label(),
+            onValueChange = { v ->
+                if (v != initialDisplay || edited) {
+                    draftValue = v
+                    edited = true
+                }
+            },
+            onDismiss = {
+                if (edited) {
+                    val kg = if (draftValue <= 0.0) null else convertToKg(draftValue, unit)
+                    onBodyWeightChange(kg)
+                }
+                showBodyWeightNumpad = false
+            },
+        )
     }
 }
 

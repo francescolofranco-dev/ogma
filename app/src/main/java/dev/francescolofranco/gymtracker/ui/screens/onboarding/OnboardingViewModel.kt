@@ -3,16 +3,12 @@ package dev.francescolofranco.gymtracker.ui.screens.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.francescolofranco.gymtracker.data.db.dao.ExerciseDao
-import dev.francescolofranco.gymtracker.data.db.dao.SessionDao
-import dev.francescolofranco.gymtracker.data.db.dao.TemplateDao
 import dev.francescolofranco.gymtracker.data.prefs.UserPrefs
 import dev.francescolofranco.gymtracker.data.repository.SessionRepository
 import dev.francescolofranco.gymtracker.domain.WeightUnit
-import dev.francescolofranco.gymtracker.domain.evaluateOnboarding
+import dev.francescolofranco.gymtracker.domain.shouldShowOnboardingWizard
 import dev.francescolofranco.gymtracker.service.TimerController
 import dev.francescolofranco.gymtracker.work.IdleSessionScheduler
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 sealed interface OnboardingHostState {
@@ -31,6 +26,7 @@ sealed interface OnboardingHostState {
         val visible: Boolean,
         val isReplay: Boolean,
         val unit: WeightUnit,
+        val bodyWeightKg: Double?,
         val weeklyGoal: Int,
     ) : OnboardingHostState
 }
@@ -38,9 +34,6 @@ sealed interface OnboardingHostState {
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val userPrefs: UserPrefs,
-    private val exerciseDao: ExerciseDao,
-    private val sessionDao: SessionDao,
-    private val templateDao: TemplateDao,
     private val sessionRepo: SessionRepository,
     private val idleScheduler: IdleSessionScheduler,
     private val timer: TimerController,
@@ -56,8 +49,9 @@ class OnboardingViewModel @Inject constructor(
     val state: StateFlow<OnboardingHostState> = combine(
         visibilityFlags,
         userPrefs.unit,
+        userPrefs.bodyWeightKg,
         userPrefs.weeklyGoal,
-    ) { flags, unit, weeklyGoal ->
+    ) { flags, unit, bodyWeightKg, weeklyGoal ->
         if (flags == null) {
             OnboardingHostState.Loading
         } else {
@@ -65,6 +59,7 @@ class OnboardingViewModel @Inject constructor(
                 visible = flags.visible,
                 isReplay = flags.isReplay,
                 unit = unit,
+                bodyWeightKg = bodyWeightKg,
                 weeklyGoal = weeklyGoal,
             )
         }
@@ -80,24 +75,8 @@ class OnboardingViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val completed = userPrefs.hasCompletedOnboarding.first()
-            val isDbEmpty = if (completed) {
-                false
-            } else {
-                withContext(Dispatchers.IO) {
-                    exerciseDao.all().isEmpty() &&
-                        sessionDao.allSessions().isEmpty() &&
-                        templateDao.all().isEmpty()
-                }
-            }
-            val decision = evaluateOnboarding(
-                hasCompletedOnboarding = completed,
-                isDatabaseEmpty = isDbEmpty,
-            )
-            if (decision.shouldMarkCompletedSilently) {
-                userPrefs.setHasCompletedOnboarding(true)
-            }
             visibilityFlags.value = VisibilityFlags(
-                visible = decision.shouldShowWizard,
+                visible = shouldShowOnboardingWizard(completed),
                 isReplay = false,
             )
         }
@@ -109,6 +88,10 @@ class OnboardingViewModel @Inject constructor(
 
     fun setUnit(unit: WeightUnit) = viewModelScope.launch {
         userPrefs.setUnit(unit)
+    }
+
+    fun setBodyWeightKg(kg: Double?) = viewModelScope.launch {
+        userPrefs.setBodyWeightKg(kg)
     }
 
     fun setWeeklyGoal(goal: Int) = viewModelScope.launch {

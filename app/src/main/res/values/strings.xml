@@ -80,6 +80,11 @@
     <string name="onboarding_setup_title">CALIBRATE YOUR BASICS</string>
     <string name="onboarding_setup_subtitle">Set your defaults now. You can change both anytime in Settings or on Sessions.</string>
     <string name="onboarding_setup_unit_label">WEIGHT UNIT</string>
+    <string name="onboarding_setup_bodyweight_label">BODY WEIGHT (OPTIONAL)</string>
+    <string name="onboarding_setup_bodyweight_not_set">Not set</string>
+    <string name="onboarding_setup_bodyweight_tap">TAP TO SET</string>
+    <string name="onboarding_setup_bodyweight_edit">EDIT</string>
+    <string name="onboarding_setup_bodyweight_helper">Used for bodyweight and assisted exercises. You can change it anytime in Settings → Training &amp; Display Preferences.</string>
     <string name="onboarding_setup_goal_label">WEEKLY SESSION GOAL</string>
     <string name="onboarding_setup_goal_helper">Completed sessions in the last 7 days.</string>
 
